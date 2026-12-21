@@ -52,7 +52,12 @@ The import flow now previews the incoming profile and requires confirmation befo
 
 The Node checks cover the confirmation behavior and Escape handler using a simulated document. Full browser automation for file import and responsive keyboard navigation remains outstanding.
 
+## Contextual editing
+
+Section actions open the corresponding record editor. Skills and projects also expose individual edit actions. The focused editor saves one record at a time and asks for confirmation before removal. The full record editor remains available for managing several records in one draft.
+
 
 ## Phase 2 system design
 
 See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
+
