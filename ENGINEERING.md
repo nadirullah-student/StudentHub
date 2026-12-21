@@ -45,3 +45,9 @@ No application-security review or security testing was performed. This report pr
 ## Next steps
 
 Complete functional import and export tests and expand browser coverage for keyboard navigation and responsive layouts. Review the data model and publication requirements before considering a shared backend.
+
+## Follow-up
+
+The import flow now previews the incoming profile and requires confirmation before replacing the current workspace. Keyboard navigation includes a skip link, focus on the main region after route changes, and Escape to close the mobile menu.
+
+The Node checks cover the confirmation behavior and Escape handler using a simulated document. Full browser automation for file import and responsive keyboard navigation remains outstanding.
