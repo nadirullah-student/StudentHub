@@ -51,3 +51,8 @@ Complete functional import and export tests and expand browser coverage for keyb
 The import flow now previews the incoming profile and requires confirmation before replacing the current workspace. Keyboard navigation includes a skip link, focus on the main region after route changes, and Escape to close the mobile menu.
 
 The Node checks cover the confirmation behavior and Escape handler using a simulated document. Full browser automation for file import and responsive keyboard navigation remains outstanding.
+
+
+## Phase 2 system design
+
+See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
