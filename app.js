@@ -1,0 +1,170 @@
+const icons = {
+  home:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+  skills:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9H3Z"/>',
+  journey:'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h7a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5"/>',
+  education:'<path d="m2 9 10-5 10 5-10 5-10-5Zm4 3v5c4 3 8 3 12 0v-5m4-3v7"/>',
+  award:'<circle cx="12" cy="9" r="6"/><path d="m8 14-2 8 6-3 6 3-2-8"/>',
+  lab:'<path d="M9 3h6m-5 0v7L4 20h16l-6-10V3M7 15h10"/>',
+  spark:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
+  file:'<path d="M5 2h9l5 5v15H5Zm9 0v6h5M8 13h8m-8 4h8"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>'
+};
+function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name]||icons.file)+'</svg>'}
+const groups = [
+  ['Workspace',[['home','Overview','home'],['about','About','user'],['skills','Skills','skills'],['projects','Projects','folder'],['journey','Journey','journey']]],
+  ['Academic record',[['education','Education','education'],['certifications','Certifications','award'],['achievements','Achievements','award']]],
+  ['Exploration',[['experiments','Experiments','lab'],['lab','Engineering Lab','lab'],['ai','AI Interests','spark']]],
+  ['Professional',[['resume','Resume','file'],['contact','Contact','mail']]]
+];
+const allPages=groups.flatMap(g=>g[1]);
+const storageKey='studenthub.profile.v1';
+const clone=x=>JSON.parse(JSON.stringify(x));
+let profile=clone(INITIAL_PROFILE);
+try {const saved=JSON.parse(localStorage.getItem(storageKey));if(saved) profile=validateProfile(saved)} catch(e){}
+let page='home', filter='All';
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function validateProfile(p){
+  if(!p || typeof p!=='object' || typeof p.name!=='string' || !p.name.trim()) throw Error('A profile name is required.');
+  const result=clone(INITIAL_PROFILE);
+  ['name','headline','institution','department','degree','start','end','location','bio'].forEach(k=>{if(typeof p[k]==='string')result[k]=p[k].slice(0,4000)});
+  ['interests','skills','projects','certifications','achievements','experiments','links'].forEach(k=>{
+    if(Array.isArray(p[k])) result[k]=p[k].slice(0,200).filter(x=>k==='interests'?typeof x==='string':x&&typeof x==='object');
+  });
+  return result;
+}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile));return true}catch(e){toast('Browser storage is unavailable. Export a backup to keep your changes.');return false}}
+let toastTimer;
+function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500)}
+function initials(){return profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}
+function safeUrl(s){try{let u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:''}catch(e){return ''}}
+function contactUrl(s){
+  if(typeof s==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && !/[\r\n]/.test(s))return 'mailto:'+encodeURIComponent(s).replace('%40','@');
+  return safeUrl(s);
+}
+function navigation(){
+  $('navigation').innerHTML=groups.map(g=>'<div class="nav-label">'+g[0]+'</div>'+g[1].map(([id,label,ic])=>'<a class="nav-link '+(id===page?'active':'')+'" '+(id===page?'aria-current="page"':'')+' href="#'+id+'">'+icon(ic)+label+'</a>').join('')).join('');
+  $('mini-name').textContent=profile.name;$('mini-avatar').textContent=initials();
+}
+function heroArt(){
+  let grid='',rings='',dots='';
+  for(let x=0;x<440;x+=22)grid+='<path d="M'+x+' 0v340"/>';
+  for(let y=0;y<340;y+=22)grid+='<path d="M0 '+y+'h440"/>';
+  for(let i=0;i<8;i++)rings+='<ellipse cx="245" cy="169" rx="'+(46+i*17)+'" ry="'+(28+i*10)+'" transform="rotate(-25 245 169)"/>';
+  [[140,116],[332,105],[316,230],[174,248],[245,59]].forEach(([x,y])=>dots+='<circle cx="'+x+'" cy="'+y+'" r="3.5" fill="#5eead4"/>');
+  return '<svg viewBox="0 0 440 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="fade"><stop stop-color="#0b1119"/><stop offset=".4" stop-color="#0b1119" stop-opacity=".1"/></linearGradient></defs><g stroke="#263847" stroke-width=".7" opacity=".65">'+grid+'</g><g fill="none" stroke="#355b65" stroke-width="1.1">'+rings+'</g><path d="M83 233 140 116 245 59 332 105 316 230 174 248 83 233M140 116 316 230M174 248 332 105" fill="none" stroke="#527a85" stroke-dasharray="3 5"/>'+dots+'<g transform="translate(245 169)"><path d="M0-44 42-21 42 21 0 44-42 21-42-21Z" fill="#102b2b" stroke="#5eead4" stroke-width="1.4"/><path d="M-23-9 0-23 23-9 0 5Z M-23 0 0 14 23 0 M-23 10 0 24 23 10" fill="none" stroke="#5eead4" stroke-width="2.3" stroke-linejoin="round"/></g><g fill="#88a7b5" font-family="monospace" font-size="9"><text x="300" y="307">IDENTITY / 01</text><text x="28" y="30">SH — SYSTEM</text></g><rect width="440" height="340" fill="url(#fade)"/></svg>';
+}
+function projectArt(i){
+  const colors=[['#5eead4','#1c393c'],['#818cf8','#292e4e'],['#7dd3fc','#1c3548']];
+  let [c,b]=colors[i%3], lines='';
+  for(let x=0;x<400;x+=22)lines+='<path d="M'+x+' 0v110"/>';
+  for(let y=0;y<110;y+=22)lines+='<path d="M0 '+y+'h400"/>';
+  const shapes=[
+    '<path d="m200 15 48 26v38l-48 25-48-25V41Z M152 41l48 26 48-26 M200 67v37 M176 28l48 26v38 M224 28l-48 26v38"/>',
+    '<rect x="163" y="23" width="74" height="63" rx="8"/><rect x="180" y="38" width="40" height="33" rx="3"/><path d="M153 35h10m-10 16h10m-10 17h10m74-33h10m-10 16h10m-10 17h10m-70-55v10m16-10v10m16-10v10m-32 63v10m16-10v10m16-10v10"/>',
+    '<path d="m145 72 42-43 51 32 28-36m-121 47 63 12 30-23m-51-32 21 55"/><circle cx="145" cy="72" r="5"/><circle cx="187" cy="29" r="5"/><circle cx="238" cy="61" r="5"/><circle cx="266" cy="25" r="5"/><circle cx="208" cy="84" r="5"/>'
+  ];
+  return '<svg viewBox="0 0 400 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="110" fill="'+b+'"/><g stroke="'+c+'" stroke-width=".6" opacity=".13">'+lines+'</g><g stroke="'+c+'" stroke-width="1.7" fill="none" stroke-linejoin="round">'+shapes[i%3]+'</g><text x="13" y="98" fill="'+c+'" opacity=".75" font-size="9" font-family="monospace">PRJ / '+String(i+1).padStart(2,'0')+'</text></svg>';
+}
+function card(p,i){return '<article class="project-card"><div class="project-visual">'+projectArt(i)+'</div><div class="project-body"><div class="card-meta"><span class="badge">'+esc(p.status)+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><button class="text-button" data-project="'+i+'">View project '+icon('arrow')+'</button></div></article>'}
+function intro(label,title,desc){return '<div class="page-intro"><div class="eyebrow">'+label+'</div><h1>'+title+'</h1><p>'+desc+'</p></div>'}
+function home(){
+  let featured=profile.projects.map((p,i)=>({p,i})).filter(x=>x.p.featured).slice(0,3);
+  return '<section class="hero"><div class="hero-copy"><div class="eyebrow">Student professional identity</div><h1>'+esc(profile.name)+'</h1><div class="hero-role">'+esc(profile.headline)+'</div><p class="hero-description">'+esc(profile.bio)+'</p><div class="hero-actions"><a class="primary-button" href="#projects">Explore projects '+icon('arrow')+'</a><a class="outline-button" href="#about">View profile</a></div></div><div class="hero-art">'+heroArt()+'</div></section>'+
+  '<div class="section-head"><div><div class="eyebrow">Selected work</div><h2>Featured projects</h2></div><a class="text-button" href="#projects">All projects '+icon('arrow')+'</a></div><div class="project-grid">'+featured.map(x=>card(x.p,x.i)).join('')+'</div>'+
+  '<div class="section-head"><div><div class="eyebrow">Profile snapshot</div><h2>Academic & technical focus</h2></div></div><div class="lower-grid"><article class="panel"><div class="education-line"><span class="square-icon">'+icon('education')+'</span><div><h3>'+esc(profile.degree)+'</h3><p>'+esc(profile.department)+'</p><p class="small">'+esc(profile.institution)+'</p><p class="small">'+esc(profile.start)+' – '+esc(profile.end)+' (expected)</p></div></div></article><article class="panel"><h3>Technical toolkit</h3><div class="skill-chips">'+profile.skills.slice(0,8).map(s=>'<span class="chip">'+esc(s.name)+'</span>').join('')+'</div><p class="small" style="margin-top:12px"><a class="text-button" href="#skills">Explore skill levels '+icon('arrow')+'</a></p></article></div>';
+}
+function panel(title,body){return '<article class="panel"><h3>'+title+'</h3>'+body+'</article>'}
+function empty(title,desc){return '<div class="panel empty"><h3>'+title+'</h3><p>'+desc+'</p></div>'}
+function renderPage(){
+  const label=allPages.find(x=>x[0]===page)?.[1]||'Overview';$('breadcrumb').textContent=label;
+  navigation();let html='';
+  switch(page){
+    case 'home':html=home();break;
+    case 'about':html=intro('Identity','About '+esc(profile.name),'Professional and academic introduction.')+ '<div class="list-grid">'+panel('Introduction','<p>'+esc(profile.bio)+'</p>')+panel('Interests','<div class="skill-chips">'+profile.interests.map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div>')+'</div>';break;
+    case 'projects':
+      html=intro('Capability','Projects','Explore academic work and projects in development.')+'<div class="filter-bar">'+['All',...new Set(profile.projects.map(p=>p.status))].map(s=>'<button class="filter '+(s===filter?'active':'')+'" data-filter="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div><div class="project-grid">'+profile.projects.map((p,i)=>filter==='All'||p.status===filter?card(p,i):'').join('')+'</div>';break;
+    case 'skills':{
+      let categories=[...new Set(profile.skills.map(s=>s.category))];
+      html=intro('Capability','Skills','Learning stages reflect current self-described experience.')+'<div class="list-grid">'+categories.map(c=>panel(esc(c),'<div class="detail-list">'+profile.skills.filter(s=>s.category===c).map(s=>'<div class="row"><span>'+esc(s.name)+'</span><span class="badge">'+esc(s.level)+'</span></div>').join('')+'</div>')).join('')+'</div>';break;}
+    case 'education':html=intro('Academic record','Education','Academic background and expected timeline.')+panel(esc(profile.degree),'<p>'+esc(profile.department)+'</p><p>'+esc(profile.institution)+'</p><p>'+esc(profile.start)+' – '+esc(profile.end)+' (expected)</p>');break;
+    case 'journey':html=intro('Development','Journey','A timeline of the milestones currently recorded.')+'<div class="panel"><div class="timeline"><div class="timeline-item"><h3>'+esc(profile.start)+' · Degree started</h3><p class="muted">'+esc(profile.department)+'</p></div><div class="timeline-item"><h3>'+esc(profile.end)+' · Expected graduation</h3><p class="muted">'+esc(profile.institution)+'</p></div></div></div>';break;
+    case 'certifications':case 'achievements':case 'experiments':{
+      let descriptions={certifications:'Credentials and their issuing organizations.',achievements:'Academic accomplishments, awards and recognition.',experiments:'Prototypes and practical learning activities.'};
+      html=intro('Student record',label,descriptions[page])+ (profile[page].length?'<div class="list-grid">'+profile[page].map(x=>panel(esc(x.name),'<p>'+esc(x.description)+'</p>')).join('')+'</div>':empty('No entries recorded','Add verified information using Edit profile.'));break;}
+    case 'lab':html=intro('Exploration','Engineering Lab','A space for practical engineering investigations.')+empty('Lab notebook','Record practical work in Experiments. A dedicated lab workspace is planned.');break;
+    case 'ai':html=intro('Exploration','AI Interests','Learning interests and future directions in artificial intelligence.')+panel('Areas of interest','<div class="skill-chips">'+profile.interests.filter(s=>/AI|artificial|machine learning/i.test(s)).map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div><p style="margin-top:12px">AI-assisted recommendations and matching are planned capabilities.</p>');break;
+    case 'resume':html=intro('Professional','Resume','A printable summary of the current profile.')+'<div class="panel"><h2>'+esc(profile.name)+'</h2><p>'+esc(profile.headline)+'</p><h3 style="margin-top:18px">Profile</h3><p>'+esc(profile.bio)+'</p><h3 style="margin-top:18px">Education</h3><p>'+esc(profile.degree)+' · '+esc(profile.department)+'</p><p>'+esc(profile.institution)+' · '+esc(profile.start)+'–'+esc(profile.end)+'</p><h3 style="margin-top:18px">Skills</h3><p>'+profile.skills.map(s=>esc(s.name)+' ('+esc(s.level)+')').join(', ')+'</p><h3 style="margin-top:18px">Projects</h3>'+profile.projects.map(p=>'<p><strong>'+esc(p.name)+'</strong> · '+esc(p.status)+'<br>'+esc(p.description)+'</p>').join('')+'<button class="primary-button" id="print-resume" style="margin-top:18px">Print / save PDF</button></div>';break;
+    case 'contact':html=intro('Professional','Contact','Professional links supplied by the profile owner.')+(profile.links.length?panel('Links','<div class="link-list">'+profile.links.map(l=>contactUrl(l.url)?'<a href="'+esc(contactUrl(l.url))+'" target="_blank" rel="noopener noreferrer">'+esc(l.name)+'</a>':'').join('')+'</div>'):empty('No contact links added','Add your professional links in Edit profile.'));break;
+  }
+  $('main').innerHTML=html;
+  if($('print-resume'))$('print-resume').onclick=()=>window.print();
+}
+function route(){let next=location.hash.slice(1);page=allPages.some(p=>p[0]===next)?next:'home';filter='All';$('sidebar').classList.remove('open');$('menu-toggle').setAttribute('aria-expanded','false');renderPage();window.scrollTo(0,0)}
+function showDialog(content){$('dialog-content').innerHTML=content;if(!$('dialog').open)$('dialog').showModal()}
+function dialogHead(title){return '<div class="dialog-head"><h2>'+title+'</h2><button class="icon-button" data-close aria-label="Close">✕</button></div>'}
+function field(label,key,value,full=false){return '<label class="field '+(full?'full':'')+'">'+label+'<input name="'+key+'" value="'+esc(value)+'" maxlength="500"></label>'}
+function editProfile(){
+  showDialog(dialogHead('Edit profile')+'<form id="profile-form"><div class="form-grid">'+field('Name','name',profile.name,true)+field('Headline','headline',profile.headline,true)+field('Institution','institution',profile.institution,true)+field('Department','department',profile.department)+field('Degree','degree',profile.degree)+field('Start year','start',profile.start)+field('Expected graduation','end',profile.end)+field('Location','location',profile.location,true)+'<label class="field full">Introduction<textarea name="bio" maxlength="4000">'+esc(profile.bio)+'</textarea></label>'+field('Interests (comma separated)','interests',profile.interests.join(', '),true)+'</div><div class="form-actions"><button type="button" class="outline-button" data-close>Cancel</button><button class="primary-button">Save profile</button></div></form><div class="sidebar-rule" style="margin-top:20px"></div><h3>Workspace data</h3><p class="muted small">Changes stay in this browser. Export a backup to move your workspace.</p><div class="form-actions"><button class="outline-button" id="export-data">Export JSON</button><label class="outline-button" style="cursor:pointer">Import JSON<input id="import-data" type="file" accept=".json,application/json" hidden></label></div><div class="form-actions"><button class="outline-button" id="edit-records">Edit records</button></div>');
+  $('profile-form').onsubmit=e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(!f.name.trim()){toast('Name is required.');return}Object.assign(profile,f,{interests:f.interests.split(',').map(s=>s.trim()).filter(Boolean)});let ok=save();$('dialog').close();renderPage();if(ok)toast('Profile saved in this browser.')};
+  $('export-data').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='studenthub-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+  $('import-data').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error();let p=validateProfile(JSON.parse(await f.text()));profile=p;let ok=save();$('dialog').close();renderPage();if(ok)toast('Workspace imported.')}catch(err){toast('Could not import this profile file.')}};
+  $('edit-records').onclick=recordEditor;
+  const publish=document.createElement('button');
+  publish.className='outline-button';publish.textContent='Export published data.js';
+  $('export-data').parentElement.appendChild(publish);
+  publish.onclick=()=>downloadFile('data.js','const INITIAL_PROFILE = '+JSON.stringify(profile,null,2)+';\n','text/javascript');
+}
+function downloadFile(name,contents,type){
+  const url=URL.createObjectURL(new Blob([contents],{type}));
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const recordFields={
+  projects:['name','category','status','description','problem','objectives','technologies','functionality','repository','lessons'],
+  skills:['name','category','level'],
+  certifications:['name','description','issuer','date','url'],
+  achievements:['name','description','date'],
+  experiments:['name','description','status'],
+  links:['name','url']
+};
+let draftRecords,recordType,recordIndex;
+function recordEditor(){
+  draftRecords=clone(profile);recordType='projects';recordIndex=0;renderRecordEditor();
+}
+function renderRecordEditor(){
+  const records=draftRecords[recordType], current=records[recordIndex]||{};
+  let fields=recordFields[recordType].map(k=>field(k[0].toUpperCase()+k.slice(1),k,current[k]||'',true)).join('');
+  showDialog(dialogHead('Edit records')+'<label class="field">Record category<select id="record-type">'+Object.keys(recordFields).map(k=>'<option '+(k===recordType?'selected':'')+' value="'+k+'">'+k[0].toUpperCase()+k.slice(1)+'</option>').join('')+'</select></label><div class="form-actions"><select id="record-select" aria-label="Select record" style="width:auto;max-width:65%">'+records.map((r,i)=>'<option value="'+i+'" '+(i===recordIndex?'selected':'')+'>'+esc(r.name||'Untitled')+'</option>').join('')+'</select><button class="outline-button" id="add-record">Add record</button></div><form id="record-form"><div class="form-grid" style="margin-top:14px">'+fields+(recordType==='projects'?'<label class="field full"><span><input type="checkbox" name="featured" style="width:auto" '+(current.featured?'checked':'')+'> Feature on overview</span></label>':'')+'</div><div class="form-actions"><button type="button" class="outline-button" id="delete-record">Remove record</button><button class="outline-button" type="submit">Apply record</button></div></form><div class="sidebar-rule" style="margin-top:18px"></div><div class="form-actions"><button class="outline-button" data-close>Cancel</button><button class="primary-button" id="save-records">Save all records</button></div>');
+  const apply=()=>{
+    let f=Object.fromEntries(new FormData($('record-form')));
+    if(!String(f.name||'').trim())return records.length===0;
+    if(recordType==='projects')f.featured=!!f.featured;
+    records[recordIndex]=f;return true;
+  };
+  $('record-type').onchange=e=>{if(!apply()){e.target.value=recordType;toast('Enter a record name first.');return}recordType=e.target.value;recordIndex=0;renderRecordEditor()};
+  $('record-select').onchange=e=>{if(!apply()){e.target.value=recordIndex;return}recordIndex=Number(e.target.value);renderRecordEditor()};
+  $('add-record').onclick=()=>{if(!apply())return;records.push({name:'New record'});recordIndex=records.length-1;renderRecordEditor()};
+  $('delete-record').onclick=()=>{if(records.length){records.splice(recordIndex,1);recordIndex=Math.max(0,recordIndex-1);renderRecordEditor()}};
+  $('record-form').onsubmit=e=>{e.preventDefault();if(apply()){renderRecordEditor();toast('Record applied to draft.')}else toast('Enter a record name first.')};
+  $('save-records').onclick=()=>{if(!apply()){toast('Enter a record name first.');return}profile=draftRecords;let ok=save();$('dialog').close();renderPage();if(ok)toast('Records saved in this browser.')};
+}
+function projectDetail(i){
+  const p=profile.projects[i];if(!p)return;
+  const details=[['Category',p.category],['Status',p.status],['Problem statement',p.problem],['Objectives',p.objectives],['Technologies',p.technologies],['Key functionality',p.functionality],['Lessons learned',p.lessons]].filter(x=>x[1]);
+  showDialog(dialogHead(esc(p.name))+'<p class="muted">'+esc(p.description)+'</p><dl class="detail-list">'+details.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+(safeUrl(p.repository)?'<a class="primary-button" href="'+esc(safeUrl(p.repository))+'" target="_blank" rel="noopener noreferrer">Open repository '+icon('arrow')+'</a>':''));
+}
+document.addEventListener('click',e=>{
+  const close=e.target.closest('[data-close]');if(close){$('dialog').close();return}
+  const project=e.target.closest('[data-project]');if(project){projectDetail(Number(project.dataset.project));return}
+  const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;renderPage()}
+});
+$('edit-profile').onclick=editProfile;
+$('menu-toggle').innerHTML=icon('menu');
+$('menu-toggle').onclick=()=>{const open=$('sidebar').classList.toggle('open');$('menu-toggle').setAttribute('aria-expanded',String(open))};
+window.addEventListener('hashchange',route);
+route();
