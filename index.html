@@ -8,6 +8,7 @@
   <title>StudentHub | Student identity workspace</title>
   <link rel="stylesheet" href="styles.css">
   <script src="data.js" defer></script>
+  <script src="profile-data.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -25,13 +26,18 @@
         <p>The saved workspace could not be opened. Download the original data before allowing a new save.</p>
         <div class="form-actions"><button class="outline-button" id="download-recovery">Download original data</button><button class="outline-button" id="allow-replacement">Allow replacing saved data</button></div>
       </div>
+      <div class="recovery-notice" id="conflict-notice" hidden role="status">
+        <p id="conflict-message"></p>
+        <div class="form-actions"><button class="outline-button" id="download-conflict" hidden>Download draft</button><button class="outline-button" id="load-latest">Load latest</button><button class="outline-button" id="discard-conflict" hidden>Discard draft</button></div>
+      </div>
       <main id="main" tabindex="-1"></main>
-      <footer class="footer"><span>StudentHub</span><span>Student identity workspace · v1.0</span></footer>
+      <footer class="footer"><span>StudentHub</span><span>Student identity workspace · v1.1</span></footer>
     </div>
   </div>
   <dialog id="dialog"><div id="dialog-content"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
 
 
