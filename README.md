@@ -1,5 +1,17 @@
 # StudentHub
 
+## v2 data foundation preview
+
+The feature branch adds a reversible draft snapshot and a local PostgreSQL
+schema draft. The site continues to use browser-local storage. Accounts and
+hosted database integration are not implemented. See the
+[data foundation guide](docs/data-model/README.md) for mapping, migration
+limits and local schema checks.
+
+Run the additional checks with `node --test snapshot-tests.cjs`. When changing
+frontend assets for a release, update the shared version query in
+`index.html` so browsers fetch the matching files.
+
 A responsive, single-profile student identity workspace built with HTML, CSS and JavaScript. The published default profile is in `data.js`.
 
 ## Run locally

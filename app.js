@@ -242,8 +242,14 @@ function editProfile(){
   };
   $('import-data').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
-    try{checkBackupFile(f);const incoming=parseBackup(JSON.parse(await f.text()));confirmImport(incoming)}
-    catch(error){reportSaveError(error instanceof ProfileValidationError?error.message:'This file could not be read as a StudentHub JSON backup. Choose another file.')}
+    try{
+      checkBackupFile(f);
+      const data=JSON.parse(await f.text());
+      const incoming=StudentHubSnapshot.isSnapshot(data)
+        ? StudentHubSnapshot.fromSnapshot(data,validateProfile) : parseBackup(data);
+      confirmImport(incoming);
+    }
+    catch(error){reportSaveError(error instanceof ProfileValidationError || error instanceof StudentHubSnapshot.SnapshotError?error.message:'This file could not be read as a StudentHub JSON backup. Choose another file.')}
     finally{e.target.value=''}
   };
   $('edit-records').onclick=()=>recordEditor();
@@ -251,6 +257,16 @@ function editProfile(){
   publish.className='outline-button';publish.textContent='Export published data.js';
   $('export-data').parentElement.appendChild(publish);
   publish.onclick=()=>downloadFile('data.js','const INITIAL_PROFILE = '+JSON.stringify(profile,null,2)+';\n','text/javascript');
+  const snapshotButton=document.createElement('button');
+  snapshotButton.className='outline-button';snapshotButton.textContent='Export draft snapshot';
+  $('export-data').parentElement.appendChild(snapshotButton);
+  snapshotButton.onclick=()=>{
+    try{
+      const contents=JSON.stringify(StudentHubSnapshot.toSnapshot(profile,validateProfile),null,2);
+      if(utf8Size(contents)>maxBackupBytes){reportSaveError('The draft snapshot exceeds 2 MB. Use Export JSON instead.');return}
+      downloadFile('studenthub-draft-snapshot.json',contents,'application/json');
+    }catch(error){reportSaveError('The draft snapshot could not be exported. Your profile is unchanged.')}
+  };
   if(recoveryBackup!==null){
     const recover=document.createElement('button');recover.className='outline-button';recover.textContent='Download previous saved data';
     publish.parentElement.appendChild(recover);
