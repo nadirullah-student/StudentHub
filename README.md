@@ -14,6 +14,7 @@ Visit http://localhost:8000. No package installation or build step is required.
 
 - Browse the overview, academic record, projects, skills and professional sections.
 - Select **Edit profile** to change identity and education details.
+- Use the actions on Skills, Projects, Certifications, Achievements, Experiments and Contact to add or manage records directly. Individual skills and projects also have an Edit action. Changes remain in the current browser.
 - Select **Edit records** in the profile dialog to edit projects, skills, credentials, achievements, experiments and links. **Apply record** updates the draft. **Save all records** saves it with any profile changes entered before opening the record editor.
 - Open **Resume** and select **Print / save PDF** for the A4 print layout.
 - Export JSON for a backup and import it to restore a workspace. Import shows a confirmation before replacing the current workspace. Browser edits are local to the current browser and origin.
@@ -47,3 +48,4 @@ See [ENGINEERING.md](ENGINEERING.md) for the audit and technical decisions.
 ## Phase 2 system design
 
 See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
+
