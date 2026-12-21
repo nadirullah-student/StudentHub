@@ -3,16 +3,18 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const elements = new Map();
+const events = new Map();
 function element(id) {
   if (!elements.has(id)) elements.set(id, {
     innerHTML: '', textContent: '', classList: {add(){},remove(){},toggle(){return false}},
-    setAttribute(){}, addEventListener(){}, close(){}, showModal(){}
+    attributes:{}, setAttribute(k,v){this.attributes[k]=v}, getAttribute(k){return this.attributes[k]},
+    focus(){this.focused=true}, scrollIntoView(){}, addEventListener(){}, close(){}, showModal(){}
   });
   return elements.get(id);
 }
 const store = new Map();
 const context = vm.createContext({
-  document: {getElementById: element, addEventListener(){}},
+  document: {getElementById: element, addEventListener(type,fn){if(!events.has(type))events.set(type,[]);events.get(type).push(fn)}},
   window: {addEventListener(){}, scrollTo(){}},
   location: {hash: '#home'},
   localStorage: {getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
@@ -53,4 +55,14 @@ assert.equal(restored.name,'Test Student');
 assert.equal(restored.projects.length,6);
 assert.equal(restored.skills.length,9);
 console.log('Resume, record metadata and profile form checks passed.');
+element('menu-toggle').setAttribute('aria-expanded','true');
+for(const handler of events.get('keydown'))handler({key:'Escape'});
+assert.equal(element('menu-toggle').getAttribute('aria-expanded'),'false');
+assert.equal(element('menu-toggle').focused,true);
+vm.runInContext("confirmImport({...profile,name:'Imported Student'})",context);
+assert.equal(vm.runInContext('profile.name',context),'Test Student');
+element('confirm-import').onclick();
+assert.equal(vm.runInContext('profile.name',context),'Imported Student');
+assert.equal(JSON.parse(store.get('studenthub.profile.v1')).name,'Imported Student');
+console.log('Import confirmation and keyboard navigation checks passed.');
 
