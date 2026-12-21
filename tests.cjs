@@ -65,4 +65,14 @@ element('confirm-import').onclick();
 assert.equal(vm.runInContext('profile.name',context),'Imported Student');
 assert.equal(JSON.parse(store.get('studenthub.profile.v1')).name,'Imported Student');
 console.log('Import confirmation and keyboard navigation checks passed.');
+vm.runInContext("page='skills';renderPage()",context);
+assert.match(element('main').innerHTML,/Add skill/);
+assert.match(element('main').innerHTML,/Manage skills/);
+assert.match(element('main').innerHTML,/data-edit-type="skills" data-edit-index="0"/);
+for(const [route,label] of [['projects','project'],['certifications','certification'],['achievements','achievement'],['experiments','experiment'],['contact','link']]){
+  vm.runInContext("page='"+route+"';renderPage()",context);
+  assert.ok(element('main').innerHTML.includes('Add '+label),route+' needs an add action');
+}
+console.log('Section editing controls render on their respective views.');
+
 
