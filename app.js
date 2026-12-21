@@ -70,7 +70,7 @@ function projectArt(i){
   ];
   return '<svg viewBox="0 0 400 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="110" fill="'+b+'"/><g stroke="'+c+'" stroke-width=".6" opacity=".13">'+lines+'</g><g stroke="'+c+'" stroke-width="1.7" fill="none" stroke-linejoin="round">'+shapes[i%3]+'</g><text x="13" y="98" fill="'+c+'" opacity=".75" font-size="9" font-family="monospace">PRJ / '+String(i+1).padStart(2,'0')+'</text></svg>';
 }
-function card(p,i){return '<article class="project-card"><div class="project-visual">'+projectArt(i)+'</div><div class="project-body"><div class="card-meta"><span class="badge">'+esc(p.status)+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><button class="text-button" data-project="'+i+'">View project '+icon('arrow')+'</button></div></article>'}
+function card(p,i){return '<article class="project-card"><div class="project-visual">'+projectArt(i)+'</div><div class="project-body"><div class="card-meta"><span class="badge">'+esc(p.status)+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><button class="text-button" data-project="'+i+'">View project '+icon('arrow')+'</button><button class="outline-button compact-action" data-edit-type="projects" data-edit-index="'+i+'">Edit project</button></div></article>'}
 function intro(label,title,desc){return '<div class="page-intro"><div class="eyebrow">'+label+'</div><h1>'+title+'</h1><p>'+desc+'</p></div>'}
 function home(){
   let featured=profile.projects.map((p,i)=>({p,i})).filter(x=>x.p.featured).slice(0,3);
@@ -80,27 +80,38 @@ function home(){
 }
 function panel(title,body){return '<article class="panel"><h3>'+title+'</h3>'+body+'</article>'}
 function empty(title,desc){return '<div class="panel empty"><h3>'+title+'</h3><p>'+desc+'</p></div>'}
+const recordLabels={projects:['project','projects'],skills:['skill','skills'],certifications:['certification','certifications'],achievements:['achievement','achievements'],experiments:['experiment','experiments'],links:['link','links']};
+function sectionActions(type){
+  const [single,plural]=recordLabels[type];
+  return '<div class="section-actions"><button class="primary-button" data-add-type="'+type+'">+ Add '+single+'</button>'+
+    '<button class="outline-button" data-manage-type="'+type+'">Manage '+plural+'</button>'+
+    '<span class="muted small">Changes are saved in this browser.</span></div>';
+}
+function profileAction(label){
+  return '<div class="section-actions"><button class="outline-button" data-edit-profile>'+label+'</button>'+
+    '<span class="muted small">Changes are saved in this browser.</span></div>';
+}
 function renderPage(){
   const label=allPages.find(x=>x[0]===page)?.[1]||'Overview';$('breadcrumb').textContent=label;
   navigation();let html='';
   switch(page){
     case 'home':html=home();break;
-    case 'about':html=intro('Identity','About '+esc(profile.name),'Professional and academic introduction.')+ '<div class="list-grid">'+panel('Introduction','<p>'+esc(profile.bio)+'</p>')+panel('Interests','<div class="skill-chips">'+profile.interests.map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div>')+'</div>';break;
+    case 'about':html=intro('Identity','About '+esc(profile.name),'Professional and academic introduction.')+profileAction('Edit introduction & interests')+ '<div class="list-grid">'+panel('Introduction','<p>'+esc(profile.bio)+'</p>')+panel('Interests','<div class="skill-chips">'+profile.interests.map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div>')+'</div>';break;
     case 'projects':
-      html=intro('Capability','Projects','Explore academic work and projects in development.')+'<div class="filter-bar">'+['All',...new Set(profile.projects.map(p=>p.status))].map(s=>'<button class="filter '+(s===filter?'active':'')+'" data-filter="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div><div class="project-grid">'+profile.projects.map((p,i)=>filter==='All'||p.status===filter?card(p,i):'').join('')+'</div>';break;
+      html=intro('Capability','Projects','Explore academic work and projects in development.')+sectionActions('projects')+'<div class="filter-bar">'+['All',...new Set(profile.projects.map(p=>p.status))].map(s=>'<button class="filter '+(s===filter?'active':'')+'" data-filter="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div><div class="project-grid">'+profile.projects.map((p,i)=>filter==='All'||p.status===filter?card(p,i):'').join('')+'</div>';break;
     case 'skills':{
       let categories=[...new Set(profile.skills.map(s=>s.category))];
-      html=intro('Capability','Skills','Learning stages reflect current self-described experience.')+'<div class="list-grid">'+categories.map(c=>panel(esc(c),'<div class="detail-list">'+profile.skills.filter(s=>s.category===c).map(s=>'<div class="row"><span>'+esc(s.name)+'</span><span class="badge">'+esc(s.level)+'</span></div>').join('')+'</div>')).join('')+'</div>';break;}
-    case 'education':html=intro('Academic record','Education','Academic background and expected timeline.')+panel(esc(profile.degree),'<p>'+esc(profile.department)+'</p><p>'+esc(profile.institution)+'</p><p>'+esc(profile.start)+' – '+esc(profile.end)+' (expected)</p>');break;
-    case 'journey':html=intro('Development','Journey','A timeline of the milestones currently recorded.')+'<div class="panel"><div class="timeline"><div class="timeline-item"><h3>'+esc(profile.start)+' · Degree started</h3><p class="muted">'+esc(profile.department)+'</p></div><div class="timeline-item"><h3>'+esc(profile.end)+' · Expected graduation</h3><p class="muted">'+esc(profile.institution)+'</p></div></div></div>';break;
+      html=intro('Capability','Skills','Learning stages reflect current self-described experience.')+sectionActions('skills')+'<div class="list-grid">'+categories.map(c=>panel(esc(c),'<div class="detail-list">'+profile.skills.map((s,i)=>({s,i})).filter(x=>x.s.category===c).map(({s,i})=>'<div class="row"><span>'+esc(s.name)+'</span><span class="record-row-actions"><span class="badge">'+esc(s.level)+'</span><button class="outline-button compact-action" data-edit-type="skills" data-edit-index="'+i+'" aria-label="Edit '+esc(s.name)+'">Edit</button></span></div>').join('')+'</div>')).join('')+'</div>';break;}
+    case 'education':html=intro('Academic record','Education','Academic background and expected timeline.')+profileAction('Edit education')+panel(esc(profile.degree),'<p>'+esc(profile.department)+'</p><p>'+esc(profile.institution)+'</p><p>'+esc(profile.start)+' – '+esc(profile.end)+' (expected)</p>');break;
+    case 'journey':html=intro('Development','Journey','A timeline of the milestones currently recorded.')+profileAction('Edit academic timeline')+'<div class="panel"><div class="timeline"><div class="timeline-item"><h3>'+esc(profile.start)+' · Degree started</h3><p class="muted">'+esc(profile.department)+'</p></div><div class="timeline-item"><h3>'+esc(profile.end)+' · Expected graduation</h3><p class="muted">'+esc(profile.institution)+'</p></div></div></div>';break;
     case 'certifications':case 'achievements':case 'experiments':{
       let descriptions={certifications:'Credentials and their issuing organizations.',achievements:'Academic accomplishments, awards and recognition.',experiments:'Prototypes and practical learning activities.'};
       const fields={certifications:[['Issuer','issuer'],['Completed','date'],['Credential URL','url']],achievements:[['Date','date']],experiments:[['Status','status']]};
-      html=intro('Student record',label,descriptions[page])+(profile[page].length?recordCollection(profile[page],fields[page]):empty('No entries recorded','Add verified information using Edit profile → Edit records.'));break;}
+      html=intro('Student record',label,descriptions[page])+sectionActions(page)+(profile[page].length?recordCollection(profile[page],fields[page]):empty('No entries recorded','Use the Add button to create your first record.'));break;}
     case 'lab':html=intro('Exploration','Engineering Lab','A space for practical engineering investigations.')+panel('Lab notebook','<p>Record prototypes and practical work in Experiments.</p><p style="margin-top:12px"><a class="text-button" href="#experiments">Open experiments '+icon('arrow')+'</a></p>');break;
-    case 'ai':html=intro('Exploration','AI Interests','Learning interests and future directions in artificial intelligence.')+panel('Areas of interest','<div class="skill-chips">'+profile.interests.filter(s=>/AI|artificial|machine learning/i.test(s)).map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div><p style="margin-top:12px">AI-assisted recommendations and matching are planned capabilities.</p>');break;
+    case 'ai':html=intro('Exploration','AI Interests','Learning interests and future directions in artificial intelligence.')+profileAction('Edit interests')+panel('Areas of interest','<div class="skill-chips">'+profile.interests.filter(s=>/AI|artificial|machine learning/i.test(s)).map(s=>'<span class="chip">'+esc(s)+'</span>').join('')+'</div><p style="margin-top:12px">AI-assisted recommendations and matching are planned capabilities.</p>');break;
     case 'resume':html=intro('Professional','Resume','A printable summary of the current profile.')+'<div class="resume-toolbar"><button class="primary-button" id="print-resume">Print / save PDF</button></div>'+resumeContent(profile);break;
-    case 'contact':html=intro('Professional','Contact','Professional links supplied by the profile owner.')+(profile.links.length?panel('Links','<div class="link-list">'+profile.links.map(l=>contactUrl(l.url)?'<a href="'+esc(contactUrl(l.url))+'" target="_blank" rel="noopener noreferrer">'+esc(l.name)+'</a>':'').join('')+'</div>'):empty('No contact links added','Add your professional links in Edit profile.'));break;
+    case 'contact':html=intro('Professional','Contact','Professional links supplied by the profile owner.')+sectionActions('links')+(profile.links.length?panel('Links','<div class="link-list">'+profile.links.map(l=>contactUrl(l.url)?'<a href="'+esc(contactUrl(l.url))+'" target="_blank" rel="noopener noreferrer">'+esc(l.name)+'</a>':'').join('')+'</div>'):empty('No contact links added','Use Add link to enter a professional link.'));break;
   }
   $('main').innerHTML=html;
   if($('print-resume'))$('print-resume').onclick=()=>window.print();
@@ -120,7 +131,7 @@ function editProfile(){
   $('profile-form').onsubmit=e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(!f.name.trim()){toast('Name is required.');return}Object.assign(profile,normalizeProfileFields(f));let ok=save();$('dialog').close();renderPage();if(ok)toast('Profile saved in this browser.')};
   $('export-data').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='studenthub-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   $('import-data').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error();let p=validateProfile(JSON.parse(await f.text()));confirmImport(p)}catch(err){toast('Could not import this profile file.')}};
-  $('edit-records').onclick=recordEditor;
+  $('edit-records').onclick=()=>recordEditor();
   const publish=document.createElement('button');
   publish.className='outline-button';publish.textContent='Export published data.js';
   $('export-data').parentElement.appendChild(publish);
@@ -154,20 +165,62 @@ const recordFields={
   links:['name','url']
 };
 let draftRecords,recordType,recordIndex;
-function recordEditor(){
+function quickRecordEditor(type,index=0,adding=false){
+  if(!Object.hasOwn(recordFields,type))return;
+  const [single]=recordLabels[type];
+  const current=adding?{}:profile[type][index];
+  if(!current)return;
+  const fields=recordFields[type].map(k=>{
+    if(type==='skills' && k==='level'){
+      const levels=[...new Set(['Exploring','Learning','Practicing','Developing','Strong Foundation',current.level].filter(Boolean))];
+      return '<label class="field full">Level<select name="level">'+levels.map(level=>
+        '<option '+(level===(current.level||'Learning')?'selected':'')+'>'+esc(level)+'</option>').join('')+'</select></label>';
+    }
+    return field(k[0].toUpperCase()+k.slice(1),k,current[k]||'',true);
+  }).join('');
+  showDialog(dialogHead((adding?'Add ':'Edit ')+single)+
+    '<p class="muted small">Changes are saved in this browser.</p>'+
+    '<form id="quick-record-form"><div class="form-grid" style="margin-top:12px">'+fields+
+    (type==='projects'?'<label class="field full"><span><input type="checkbox" name="featured" style="width:auto" '+(current.featured?'checked':'')+'> Feature on overview</span></label>':'')+
+    '</div><div class="form-actions"><button class="outline-button" type="button" data-close>Cancel</button>'+(adding?'':'<button class="outline-button" type="button" id="quick-remove">Remove '+single+'</button>')+
+    '<button class="primary-button" type="submit">Save '+single+'</button></div></form>'+
+    '<div id="remove-confirmation" hidden class="panel" style="margin-top:14px"><p>Remove this '+single+' from the workspace?</p>'+
+    '<div class="form-actions"><button class="outline-button" id="keep-record">Keep record</button><button class="outline-button" id="confirm-remove">Confirm removal</button></div></div>');
+  const form=$('quick-record-form');
+  form.onsubmit=e=>{
+    e.preventDefault();const values=Object.fromEntries(new FormData(form));
+    if(!String(values.name||'').trim()){toast('Enter a name first.');form.elements.name.focus();return}
+    values.name=values.name.trim();
+    if(type==='projects')values.featured=!!values.featured;
+    if(adding)profile[type].push(values);else profile[type][index]={...current,...values};
+    const ok=save();$('dialog').close();renderPage();if(ok)toast(single[0].toUpperCase()+single.slice(1)+' saved in this browser.');
+  };
+  if(!adding){
+    $('quick-remove').onclick=()=>{$('remove-confirmation').hidden=false;$('keep-record').focus()};
+    $('keep-record').onclick=()=>{$('remove-confirmation').hidden=true;$('quick-remove').focus()};
+    $('confirm-remove').onclick=()=>{
+      profile[type].splice(index,1);const ok=save();$('dialog').close();renderPage();if(ok)toast('Record removed.');
+    };
+  }
+  form.elements.name.focus();
+}
+function recordEditor(type='projects',index=0,adding=false){
   draftRecords=clone(profile);
   const form=$('profile-form');
-  if(form){
+  if($('dialog').open && form){
     const f=Object.fromEntries(new FormData(form));
     if(!String(f.name||'').trim()){toast('Enter a name before editing records.');return}
     Object.assign(draftRecords,normalizeProfileFields(f));
   }
-  recordType='projects';recordIndex=0;renderRecordEditor();
+  recordType=Object.hasOwn(recordFields,type)?type:'projects';
+  recordIndex=Math.max(0,Math.min(index,draftRecords[recordType].length-1));
+  if(adding){draftRecords[recordType].push({name:''});recordIndex=draftRecords[recordType].length-1}
+  renderRecordEditor();
 }
 function renderRecordEditor(){
   const records=draftRecords[recordType], current=records[recordIndex]||{};
   let fields=recordFields[recordType].map(k=>field(k[0].toUpperCase()+k.slice(1),k,current[k]||'',true)).join('');
-  showDialog(dialogHead('Edit records')+'<p class="muted small">Save all records to keep this draft and any profile edits. Cancel discards the draft.</p><label class="field">Record category<select id="record-type">'+Object.keys(recordFields).map(k=>'<option '+(k===recordType?'selected':'')+' value="'+k+'">'+k[0].toUpperCase()+k.slice(1)+'</option>').join('')+'</select></label><div class="form-actions"><select id="record-select" aria-label="Select record" style="width:auto;max-width:65%">'+records.map((r,i)=>'<option value="'+i+'" '+(i===recordIndex?'selected':'')+'>'+esc(r.name||'Untitled')+'</option>').join('')+'</select><button class="outline-button" id="add-record">Add record</button></div><form id="record-form"><div class="form-grid" style="margin-top:14px">'+fields+(recordType==='projects'?'<label class="field full"><span><input type="checkbox" name="featured" style="width:auto" '+(current.featured?'checked':'')+'> Feature on overview</span></label>':'')+'</div><div class="form-actions"><button type="button" class="outline-button" id="delete-record">Remove record</button><button class="outline-button" type="submit">Apply record</button></div></form><div class="sidebar-rule" style="margin-top:18px"></div><div class="form-actions"><button class="outline-button" data-close>Cancel</button><button class="primary-button" id="save-records">Save all records</button></div>');
+  showDialog(dialogHead('Edit '+esc(recordType[0].toUpperCase()+recordType.slice(1)))+'<p class="muted small">Save all records to keep this draft and any profile edits. Cancel discards the draft.</p><label class="field">Record category<select id="record-type">'+Object.keys(recordFields).map(k=>'<option '+(k===recordType?'selected':'')+' value="'+k+'">'+k[0].toUpperCase()+k.slice(1)+'</option>').join('')+'</select></label><div class="form-actions"><select id="record-select" aria-label="Select record" style="width:auto;max-width:65%">'+records.map((r,i)=>'<option value="'+i+'" '+(i===recordIndex?'selected':'')+'>'+esc(r.name||'Untitled')+'</option>').join('')+'</select><button class="outline-button" id="add-record">Add record</button></div><form id="record-form"><div class="form-grid" style="margin-top:14px">'+fields+(recordType==='projects'?'<label class="field full"><span><input type="checkbox" name="featured" style="width:auto" '+(current.featured?'checked':'')+'> Feature on overview</span></label>':'')+'</div><div class="form-actions"><button type="button" class="outline-button" id="delete-record">Remove record</button><button class="outline-button" type="submit">Apply record</button></div></form><div class="sidebar-rule" style="margin-top:18px"></div><div class="form-actions"><button class="outline-button" data-close>Cancel</button><button class="primary-button" id="save-records">Save all records</button></div>');
   const apply=()=>{
     let f=Object.fromEntries(new FormData($('record-form')));
     if(!String(f.name||'').trim())return records.length===0;
@@ -187,6 +240,14 @@ function projectDetail(i){
   showDialog(dialogHead(esc(p.name))+'<p class="muted">'+esc(p.description)+'</p><dl class="detail-list">'+details.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+(safeUrl(p.repository)?'<a class="primary-button" href="'+esc(safeUrl(p.repository))+'" target="_blank" rel="noopener noreferrer">Open repository '+icon('arrow')+'</a>':''));
 }
 document.addEventListener('click',e=>{
+  const add=e.target.closest('[data-add-type]');
+  if(add){quickRecordEditor(add.dataset.addType,0,true);return}
+  const manage=e.target.closest('[data-manage-type]');
+  if(manage){recordEditor(manage.dataset.manageType);return}
+  const edit=e.target.closest('[data-edit-type]');
+  if(edit){quickRecordEditor(edit.dataset.editType,Number(edit.dataset.editIndex));return}
+  const profileEdit=e.target.closest('[data-edit-profile]');
+  if(profileEdit){editProfile();return}
   const close=e.target.closest('[data-close]');if(close){$('dialog').close();return}
   const project=e.target.closest('[data-project]');if(project){projectDetail(Number(project.dataset.project));return}
   const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;renderPage()}
@@ -211,4 +272,5 @@ window.addEventListener('resize',()=>{if(window.innerWidth>800)closeNavigation()
 $('skip-link').onclick=e=>{e.preventDefault();$('main').focus();$('main').scrollIntoView()};
 window.addEventListener('hashchange',()=>{route();$('main').focus({preventScroll:true})});
 route();
+
 
