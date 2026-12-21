@@ -36,7 +36,7 @@ function harness(initialRaw){
     FormData:FormDataMock,URL,setTimeout,clearTimeout,notifications,downloads,renders:0
   });
   const run=code=>vm.runInContext(code,context);
-  for(const f of ['data.js','profile-data.js','views.js','app.js'])run(fs.readFileSync(path.join(__dirname,f),'utf8'));
+  for(const f of ['data.js','profile-data.js','profile-snapshot.js','views.js','app.js'])run(fs.readFileSync(path.join(__dirname,f),'utf8'));
   run('toast=message=>notifications.push(message);renderPage=()=>{renders++};downloadFile=(name,contents,type)=>downloads.push({name,contents,type})');
   if(initialRaw===undefined)run('commitProfile(()=>profile)');
   notifications.length=0;context.renders=0;
@@ -233,6 +233,26 @@ async function main(){
     assert.notEqual(JSON.parse(h.snapshot()).name,'Legacy student');
     h.element('confirm-import').onclick();
     assert.equal(JSON.parse(h.persisted()).name,'Legacy student');
+  });
+  await test('relational draft snapshot imports only after confirmation',async()=>{
+    const h=harness();h.run('editProfile()');
+    const snapshots=require('./profile-snapshot.js');
+    const profile=JSON.parse(h.snapshot());profile.name='Snapshot student';
+    const snapshot=snapshots.toSnapshot(profile,p=>p,{idFactory:require('node:crypto').randomUUID});
+    const contents=JSON.stringify(snapshot);
+    await h.element('import-data').onchange({target:{files:[{name:'draft.json',size:contents.length,text:async()=>contents}],value:'draft.json'}});
+    assert.notEqual(JSON.parse(h.snapshot()).name,'Snapshot student');
+    h.element('confirm-import').onclick();
+    assert.equal(JSON.parse(h.persisted()).name,'Snapshot student');
+  });
+  await test('invalid relational snapshot leaves committed data unchanged',async()=>{
+    const h=harness();h.run('editProfile()');const old=h.before();
+    const snapshots=require('./profile-snapshot.js');
+    const snapshot=snapshots.toSnapshot(JSON.parse(h.snapshot()),p=>p,{idFactory:require('node:crypto').randomUUID});
+    snapshot.tables.skills[0].version_id='another version';
+    const contents=JSON.stringify(snapshot);
+    await h.element('import-data').onchange({target:{files:[{name:'draft.json',size:contents.length,text:async()=>contents}],value:'draft.json'}});
+    h.unchanged(old);assert.match(h.element('save-error').textContent,/different version/);
   });
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

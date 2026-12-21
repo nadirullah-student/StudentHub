@@ -20,7 +20,7 @@ const context = vm.createContext({
   localStorage: {getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
   URL, setTimeout, clearTimeout
 });
-for (const file of ['data.js','profile-data.js','views.js','app.js']) {
+for (const file of ['data.js','profile-data.js','profile-snapshot.js','views.js','app.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),context,{filename:file});
 }
 assert.match(element('main').innerHTML,/Nadir Ullah/);
