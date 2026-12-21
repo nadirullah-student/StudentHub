@@ -1,71 +1,47 @@
-# StudentHub engineering notes
+# StudentHub engineering report
 
-## Purpose and scope
+## Phase 1 scope
 
-StudentHub organizes a student's academic identity, skills and demonstrated work. The current release serves a single student profile. Students and viewers can browse the showcase. A visitor can edit a private browser copy. Publishing changes requires updating the site's data file.
+The application remains a static, single-profile workspace. It uses hash navigation, a published default in `data.js`, and browser-local storage for edits. No backend or database was introduced.
 
-Recruiter discovery, university integrations, multi-user accounts and AI recommendations remain future capabilities.
+## Initial functional audit
 
-## Functional requirements
-
-| ID | Requirement | Release |
+| Area | Observation | Action |
 | --- | --- | --- |
-| F01 | Show identity, academic summary and featured projects | Implemented |
-| F02 | Browse projects by status and inspect details | Implemented |
-| F03 | Group skills by category and descriptive level | Implemented |
-| F04 | Record education, certifications, achievements and experiments | Implemented |
-| F05 | Edit, export and import profile records | Implemented locally |
-| F06 | Print a profile resume | Implemented |
-| F07 | Publish updated default profile data | Manual export and static deployment |
-| F08 | Share accounts and discover students across devices | Planned |
-
-## Quality goals
-
-The interface should remain readable on narrow and wide screens. Navigation should work with a keyboard. Content should remain usable without external font or script services. Local changes should survive a page reload when browser storage is available. Data export should provide a portable backup.
+| Navigation | All requested views existed. The lab empty state had no direct route to experiments. | Added a link to Experiments. |
+| Records | Credential issuer, dates and experiment statuses were stored but omitted from their views. | Display optional metadata. |
+| Resume | The resume omitted credentials, achievements, links and project technologies. | Added optional sections and an A4 print stylesheet. |
+| Editing | Opening the record editor could discard unsaved profile fields. | Carry those fields into the record draft. |
+| Maintainability | Resume and record markup were embedded in the main view switch. | Moved presentation helpers to `views.js`. |
+| Testing | Existing checks covered simulated rendering, routing, filtering and storage. | Added resume, metadata and form normalization checks. |
 
 ## Architecture
 
-    Browser
-      ├─ index.html       application shell
-      ├─ styles.css       responsive visual system
-      ├─ data.js          published default profile
-      └─ app.js           views, navigation and record editing
-            └─ localStorage  browser-specific workspace
+    index.html
+      ├─ styles.css       responsive and print presentation
+      ├─ data.js          published profile
+      ├─ views.js         resume and record presentation
+      └─ app.js           navigation, editing and persistence
+           └─ localStorage
 
-Static hosting keeps deployment simple and avoids a running server for this release. The trade-off is that browser changes remain local. The published data file provides a common starting point for all visitors.
+The static architecture keeps deployment simple. Each browser maintains its own edits. A published data file supplies the common starting profile.
 
-## Data relationships
+## Feature status
 
-    Profile
-      ├─ Education (one summary)
-      ├─ Skills (many)
-      ├─ Projects (many)
-      ├─ Certifications (many)
-      ├─ Achievements (many)
-      ├─ Experiments (many)
-      └─ Professional links (many)
+Implemented: profile and record editing, navigation, project filters, optional record metadata, resume printing, JSON backup and restore, and manual publication of the default profile.
 
-The current representation is a JSON-compatible profile object. A future shared database can separate these collections into related records.
+Partial: Engineering Lab points to Experiments. Journey uses the education timeline. Browser-local storage provides no cross-device synchronization. Import validation and backup round-trip coverage need further work.
 
-## Main user flows
+Planned: shared profiles, account workflows, recruiter discovery and AI-assisted recommendations. These require a separate product and architecture decision.
 
-1. Open Overview, select a featured project and inspect its details.
-2. Open Edit profile, update identity fields and save. Changes persist in the browser when storage is available.
-3. Open Edit profile and choose Edit records. Select a collection, add or update records and save the draft.
-4. Export JSON for backup or export data.js for publication. Follow the README deployment procedure to update the public default.
+## Verification
 
-## Technical decisions
+`node tests.cjs` exercises simulated rendering and navigation, filtering, local persistence, resume sections, record metadata and form normalization.
 
-### TD01 — Dependency-free static application
+Local browser preview verified the resume view, project status filtering, carrying profile edits into the record editor, saving and persistence after reload. The print dialog, full responsive breakpoint matrix and import/export round trips were not automated.
 
-Native browser APIs support this first release with minimal setup. The application uses hash navigation so static hosts can serve every view from one entry point. A component framework may become useful as shared workflows grow.
+No application-security review or security testing was performed. This report provides no security assurance. Browser-local data can be lost when browser storage is cleared.
 
-### TD02 — Local workspace persistence
+## Next steps
 
-Browser storage supports an inexpensive individual workspace. It has capacity limits and can be cleared by the browser. A shared database remains necessary for collaborative and multi-device workflows.
-
-## Verification and expansion
-
-The included Node checks exercise initial rendering and navigation with a simulated document. Manual browser checks cover visual layout, editing, persistence, file transfer and printing. Automated end-to-end browser coverage remains future work.
-
-The next product milestone is a shared profile service with multiple student records. Define ownership, publication states and account requirements before implementation. Recruiter discovery and AI assistance should follow validated student workflows.
+Complete functional import and export tests and expand browser coverage for keyboard navigation and responsive layouts. Review the data model and publication requirements before considering a shared backend.
