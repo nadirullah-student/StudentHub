@@ -18,7 +18,7 @@ const context = vm.createContext({
   localStorage: {getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
   URL, setTimeout, clearTimeout
 });
-for (const file of ['data.js','app.js']) {
+for (const file of ['data.js','views.js','app.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),context,{filename:file});
 }
 assert.match(element('main').innerHTML,/Nadir Ullah/);
@@ -34,3 +34,23 @@ vm.runInContext("location.hash='#projects'; route(); filter='In development'; re
 assert.match(element('main').innerHTML,/SentinelMesh/);
 assert.doesNotMatch(element('main').innerHTML,/Smart Route Planner/);
 console.log('StudentHub rendering, navigation, filtering and persistence checks passed.');
+// Optional record metadata and resume sections use explicitly fictional test fixtures.
+const resume = vm.runInContext("resumeContent({...profile, certifications:[{name:'Sample credential',issuer:'Sample issuer',date:'2025'}],achievements:[{name:'Sample award',date:'2024'}],links:[{name:'Portfolio',url:'https://example.com'}],projects:[{name:'Sample project',technologies:'Python'}]})",context);
+for (const value of ['Sample credential','Sample issuer','2025','Sample award','2024','https://example.com','Python']) {
+  assert.ok(resume.includes(value),value+' should appear in the resume');
+}
+const emptyResume=vm.runInContext("resumeContent({...profile,certifications:[],achievements:[],links:[],projects:[],skills:[]})",context);
+assert.doesNotMatch(emptyResume,/<h2>Certifications|<h2>Achievements|<h2>Projects|<h2>Skills/);
+const metadata=vm.runInContext("recordCollection([{name:'Sample credential',issuer:'Sample issuer',date:'2025'}],[['Issuer','issuer'],['Completed','date']])",context);
+assert.match(metadata,/Sample issuer/);
+assert.match(metadata,/2025/);
+const normalized=vm.runInContext("normalizeProfileFields({name:'  Student  ',interests:' Python, , AI '})",context);
+assert.equal(normalized.name,'Student');
+assert.equal(JSON.stringify(normalized.interests),'["Python","AI"]');
+const backup=vm.runInContext('JSON.stringify(profile)',context);
+const restored=JSON.parse(backup);
+assert.equal(restored.name,'Test Student');
+assert.equal(restored.projects.length,6);
+assert.equal(restored.skills.length,9);
+console.log('Resume, record metadata and profile form checks passed.');
+
