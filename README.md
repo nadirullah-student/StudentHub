@@ -16,7 +16,8 @@ Visit http://localhost:8000. No package installation or build step is required.
 - Select **Edit profile** to change identity and education details.
 - Select **Edit records** in the profile dialog to edit projects, skills, credentials, achievements, experiments and links. **Apply record** updates the draft. **Save all records** saves it with any profile changes entered before opening the record editor.
 - Open **Resume** and select **Print / save PDF** for the A4 print layout.
-- Export JSON for a backup and import it to restore a workspace. Browser edits are local to the current browser and origin.
+- Export JSON for a backup and import it to restore a workspace. Import shows a confirmation before replacing the current workspace. Browser edits are local to the current browser and origin.
+- Use the skip link to reach the main content with a keyboard. Escape closes the mobile navigation menu.
 
 ## Publish the default profile
 

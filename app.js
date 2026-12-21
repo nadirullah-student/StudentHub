@@ -119,12 +119,26 @@ function editProfile(){
   showDialog(dialogHead('Edit profile')+'<form id="profile-form"><div class="form-grid">'+field('Name','name',profile.name,true)+field('Headline','headline',profile.headline,true)+field('Institution','institution',profile.institution,true)+field('Department','department',profile.department)+field('Degree','degree',profile.degree)+field('Start year','start',profile.start)+field('Expected graduation','end',profile.end)+field('Location','location',profile.location,true)+'<label class="field full">Introduction<textarea name="bio" maxlength="4000">'+esc(profile.bio)+'</textarea></label>'+field('Interests (comma separated)','interests',profile.interests.join(', '),true)+'</div><div class="form-actions"><button type="button" class="outline-button" data-close>Cancel</button><button class="primary-button">Save profile</button></div></form><div class="sidebar-rule" style="margin-top:20px"></div><h3>Workspace data</h3><p class="muted small">Changes stay in this browser. Export a backup to move your workspace.</p><div class="form-actions"><button class="outline-button" id="export-data">Export JSON</button><label class="outline-button" style="cursor:pointer">Import JSON<input id="import-data" type="file" accept=".json,application/json" hidden></label></div><div class="form-actions"><button class="outline-button" id="edit-records">Edit records</button></div>');
   $('profile-form').onsubmit=e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(!f.name.trim()){toast('Name is required.');return}Object.assign(profile,normalizeProfileFields(f));let ok=save();$('dialog').close();renderPage();if(ok)toast('Profile saved in this browser.')};
   $('export-data').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='studenthub-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-  $('import-data').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error();let p=validateProfile(JSON.parse(await f.text()));profile=p;let ok=save();$('dialog').close();renderPage();if(ok)toast('Workspace imported.')}catch(err){toast('Could not import this profile file.')}};
+  $('import-data').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error();let p=validateProfile(JSON.parse(await f.text()));confirmImport(p)}catch(err){toast('Could not import this profile file.')}};
   $('edit-records').onclick=recordEditor;
   const publish=document.createElement('button');
   publish.className='outline-button';publish.textContent='Export published data.js';
   $('export-data').parentElement.appendChild(publish);
   publish.onclick=()=>downloadFile('data.js','const INITIAL_PROFILE = '+JSON.stringify(profile,null,2)+';\n','text/javascript');
+}
+function confirmImport(incoming){
+  showDialog(dialogHead('Import profile backup')+
+    '<p class="muted">This replaces the current browser workspace. Export your current profile first if you want to keep it.</p>'+
+    '<div class="panel" style="margin-top:14px"><h3>'+esc(incoming.name)+'</h3><p>'+
+    incoming.projects.length+' projects · '+incoming.skills.length+' skills</p></div>'+
+    '<div class="form-actions"><button class="outline-button" id="cancel-import">Cancel</button>'+
+    '<button class="primary-button" id="confirm-import">Replace workspace</button></div>');
+  $('cancel-import').onclick=editProfile;
+  $('confirm-import').onclick=()=>{
+    profile=incoming;let ok=save();$('dialog').close();renderPage();
+    if(ok)toast('Workspace imported.');
+  };
+  $('cancel-import').focus();
 }
 function downloadFile(name,contents,type){
   const url=URL.createObjectURL(new Blob([contents],{type}));
@@ -180,6 +194,21 @@ document.addEventListener('click',e=>{
 $('edit-profile').onclick=editProfile;
 $('menu-toggle').innerHTML=icon('menu');
 $('menu-toggle').onclick=()=>{const open=$('sidebar').classList.toggle('open');$('menu-toggle').setAttribute('aria-expanded',String(open))};
-window.addEventListener('hashchange',route);
+function closeNavigation(){
+  $('sidebar').classList.remove('open');
+  $('menu-toggle').setAttribute('aria-expanded','false');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && $('menu-toggle').getAttribute('aria-expanded')==='true'){
+    closeNavigation();$('menu-toggle').focus();
+  }
+});
+document.addEventListener('click',e=>{
+  if($('menu-toggle').getAttribute('aria-expanded')==='true' &&
+     !e.target.closest('#sidebar') && !e.target.closest('#menu-toggle')) closeNavigation();
+});
+window.addEventListener('resize',()=>{if(window.innerWidth>800)closeNavigation()});
+$('skip-link').onclick=e=>{e.preventDefault();$('main').focus();$('main').scrollIntoView()};
+window.addEventListener('hashchange',()=>{route();$('main').focus({preventScroll:true})});
 route();
 

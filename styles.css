@@ -18,6 +18,9 @@
 .resume-section{margin-top:22px}.resume-section h2{font-size:17px;letter-spacing:.3px;color:var(--mint);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:10px}
 .resume-section p{color:#b9c5d2;overflow-wrap:anywhere}.resume-entry{margin:12px 0}.resume-entry h3{font-size:15px}
 @page{size:A4;margin:17mm 18mm}
+.skip-link{position:fixed;left:12px;top:8px;transform:translateY(-150%);z-index:10;background:var(--mint);color:#08231f;padding:9px 14px;border-radius:8px;font-weight:650}
+.skip-link:focus{transform:translateY(0)}
+main:focus{outline:none}
 @media print{
   :root{color-scheme:light}body{font-family:Arial,sans-serif;font-size:10.5pt;line-height:1.4}
   .shell,.workspace,main{display:block!important;min-height:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
