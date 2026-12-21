@@ -21,6 +21,10 @@
     </aside>
     <div class="workspace">
       <header class="topbar"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"></button><a class="compact-brand" href="#home">Student<span>Hub</span></a><div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="workspace-label"><i></i> Student workspace</span><button class="outline-button" id="edit-profile">Edit profile</button></div></header>
+      <div class="recovery-notice" id="recovery-notice" hidden role="alert">
+        <p>The saved workspace could not be opened. Download the original data before allowing a new save.</p>
+        <div class="form-actions"><button class="outline-button" id="download-recovery">Download original data</button><button class="outline-button" id="allow-replacement">Allow replacing saved data</button></div>
+      </div>
       <main id="main" tabindex="-1"></main>
       <footer class="footer"><span>StudentHub</span><span>Student identity workspace · v1.0</span></footer>
     </div>
@@ -29,4 +33,5 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
 
