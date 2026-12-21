@@ -23,20 +23,12 @@ const groups = [
 const allPages=groups.flatMap(g=>g[1]);
 const storageKey='studenthub.profile.v1';
 const clone=x=>JSON.parse(JSON.stringify(x));
-const profileFields=['name','headline','institution','department','degree','start','end','location','bio'];
-const recordFields={
-  projects:['name','category','status','description','problem','objectives','technologies','functionality','repository','lessons'],
-  skills:['name','category','level'],
-  certifications:['name','description','issuer','date','url'],
-  achievements:['name','description','date'],
-  experiments:['name','description','status'],
-  links:['name','url']
-};
-class ProfileValidationError extends Error {}
 let loadIssue='',recoveryBackup=null,storedRaw=null,recoveryAcknowledged=false;
+let baseRaw=null,externalChange=false,conflictDraft=null,captureOpenDraft=null;
 let profile=clone(INITIAL_PROFILE);
 try {
   storedRaw=localStorage.getItem(storageKey);
+  baseRaw=storedRaw;
   if(storedRaw!==null)profile=validateProfile(JSON.parse(storedRaw));
 } catch(e){
   recoveryBackup=storedRaw;
@@ -45,38 +37,9 @@ try {
 let page='home', filter='All';
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function validateProfile(p){
-  const fail=message=>{throw new ProfileValidationError(message)};
-  if(!p || typeof p!=='object' || Array.isArray(p) || typeof p.name!=='string' || !p.name.trim())fail('A profile name is required.');
-  if(!Array.isArray(p.skills) || !Array.isArray(p.projects))fail('This backup must contain skills and projects lists.');
-  const result={...p};
-  for(const key of profileFields){
-    if(p[key]!==undefined && (typeof p[key]!=='string' || p[key].length>4000))fail('Check the '+key+' field. It must be text of at most 4,000 characters.');
-    result[key]=p[key]??'';
-  }
-  const interests=p.interests===undefined?[]:p.interests;
-  if(!Array.isArray(interests) || interests.length>200 || interests.some(x=>typeof x!=='string' || x.length>4000))fail('Interests must be a list of text entries.');
-  result.interests=interests.slice();
-  for(const [type,fields] of Object.entries(recordFields)){
-    const records=p[type]===undefined?[]:p[type];
-    if(!Array.isArray(records) || records.length>200)fail('Check '+type+'. It must be a list of up to 200 records.');
-    result[type]=records.map((record,index)=>{
-      if(!record || typeof record!=='object' || Array.isArray(record) || typeof record.name!=='string' || !record.name.trim())
-        fail('Each '+type+' record needs a name (record '+(index+1)+').');
-      for(const key of fields){
-        if(record[key]!==undefined && (typeof record[key]!=='string' || record[key].length>4000))
-          fail('Check '+type+' record '+(index+1)+': '+key+' must be text.');
-      }
-      if(type==='projects' && record.featured!==undefined && typeof record.featured!=='boolean')
-        fail('Check the featured setting for project '+(index+1)+'.');
-      return {...record};
-    });
-  }
-  return result;
-}
 function reportSaveError(message){
   const inline=$('save-error');
-  if($('dialog').open && inline){inline.textContent=message;inline.hidden=false}
+  if($('dialog').open && inline){inline.textContent=message;inline.hidden=false;inline.tabIndex=-1;inline.focus()}
   else toast(message);
 }
 // The active profile is assigned only after the exact serialized snapshot is stored.
@@ -96,14 +59,74 @@ function commitProfile(change){
     reportSaveError(error instanceof ProfileValidationError?error.message:'The profile could not be prepared for saving. Your changes are still in the editor.');
     return false;
   }
-  try{localStorage.setItem(storageKey,serialized)}
+  try{
+    const latest=localStorage.getItem(storageKey);
+    if(latest!==baseRaw){
+      externalChange=true;conflictDraft=snapshot;
+      syncConflictNotice();
+      reportSaveError('Another tab changed this workspace. Your draft is available to download. Load the latest workspace before saving again.');
+      return false;
+    }
+    localStorage.setItem(storageKey,serialized);
+  }
   catch(error){
     reportSaveError('The browser could not save your changes. Check available browser storage and try again. Your draft is still open.');
     return false;
   }
+  baseRaw=serialized;externalChange=false;
   profile=snapshot;
+  syncConflictNotice();
   if(recoveryBackup!==null){recoveryBackup=null;$('recovery-notice').hidden=true}
   return true;
+}
+function syncConflictNotice(){
+  const visible=externalChange || conflictDraft!==null;
+  $('conflict-notice').hidden=!visible;
+  $('conflict-message').textContent=externalChange
+    ? 'Another tab changed this workspace. Save to capture your draft, or load the latest workspace.'
+    : 'A previous draft is available to download.';
+  $('download-conflict').hidden=conflictDraft===null;
+  $('load-latest').hidden=!externalChange;
+  $('discard-conflict').hidden=conflictDraft===null;
+  const actions=$('conflict-actions');
+  if(actions && $('dialog').open){
+    actions.hidden=!visible;
+    $('dialog-download-draft').hidden=conflictDraft===null;
+    $('dialog-load-latest').hidden=!externalChange;
+    $('dialog-download-draft').onclick=downloadConflictDraft;
+    $('dialog-load-latest').onclick=loadLatest;
+  }
+}
+function handleStorageChange(event){
+  if(event.key!==storageKey && event.key!==null)return;
+  externalChange=event.newValue!==baseRaw;
+  syncConflictNotice();
+}
+function downloadConflictDraft(){
+  if(!conflictDraft)return;
+  try{downloadFile('studenthub-draft.json',JSON.stringify(createBackup(conflictDraft),null,2),'application/json')}
+  catch(error){reportSaveError('The draft could not be downloaded. It remains available in this tab.')}
+}
+function loadLatest(){
+  if(!window.confirm('Load the latest saved workspace? Unsaved editor changes will be lost. Download your draft first if needed.'))return;
+  try{
+    const raw=localStorage.getItem(storageKey);
+    const latest=raw===null?clone(INITIAL_PROFILE):validateProfile(JSON.parse(raw));
+    if($('dialog').open && captureOpenDraft){
+      const draft=validateProfile(captureOpenDraft());
+      if(JSON.stringify(draft)!==JSON.stringify(validateProfile(profile)))conflictDraft=draft;
+    }
+    profile=latest;baseRaw=raw;externalChange=false;
+    recoveryBackup=null;recoveryAcknowledged=false;$('recovery-notice').hidden=true;
+    if($('dialog').open)$('dialog').close();
+    renderPage();syncConflictNotice();toast('Latest workspace loaded.');
+  }catch(error){reportSaveError(error instanceof ProfileValidationError
+    ? 'Your draft could not be captured. '+error.message+' Correct it or cancel the editor before loading the latest workspace.'
+    : 'The latest saved workspace could not be loaded. Your current workspace is unchanged.')}
+}
+function discardConflictDraft(){
+  if(!window.confirm('Discard the recovered draft?'))return;
+  conflictDraft=null;syncConflictNotice();
 }
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500)}
@@ -184,9 +207,21 @@ function renderPage(){
   if($('print-resume'))$('print-resume').onclick=()=>window.print();
 }
 function route(){let next=location.hash.slice(1);page=allPages.some(p=>p[0]===next)?next:'home';filter='All';$('sidebar').classList.remove('open');$('menu-toggle').setAttribute('aria-expanded','false');renderPage();window.scrollTo(0,0)}
-function showDialog(content){$('dialog-content').innerHTML=content;if(!$('dialog').open)$('dialog').showModal()}
-function dialogHead(title){return '<div class="dialog-head"><h2>'+title+'</h2><button class="icon-button" data-close aria-label="Close">✕</button></div><p id="save-error" class="form-error" role="alert" hidden></p>'}
-function field(label,key,value,full=false){return '<label class="field '+(full?'full':'')+'">'+label+'<input name="'+key+'" value="'+esc(value)+'" maxlength="500"></label>'}
+function showDialog(content){
+  captureOpenDraft=null;
+  $('dialog-content').innerHTML=content;
+  if(!$('dialog').open)$('dialog').showModal();
+  syncConflictNotice();
+}
+function dialogHead(title){return '<div class="dialog-head"><h2>'+title+'</h2><button class="icon-button" data-close aria-label="Close">✕</button></div><p id="save-error" class="form-error" role="alert" hidden></p><div class="form-actions" id="conflict-actions" hidden><button type="button" class="outline-button" id="dialog-download-draft">Download draft</button><button type="button" class="outline-button" id="dialog-load-latest">Load latest</button></div>'}
+function field(label,key,value,full=false){
+  const limit=textLimits[key]||500;
+  const multiline=['description','problem','objectives','technologies','functionality','lessons'].includes(key);
+  const control=multiline
+    ? '<textarea name="'+key+'" maxlength="'+limit+'">'+esc(value)+'</textarea>'
+    : '<input name="'+key+'" value="'+esc(value)+'" maxlength="'+limit+'">';
+  return '<label class="field '+(full?'full':'')+'">'+label+control+'</label>';
+}
 function normalizeProfileFields(fields){
   const result={...fields};
   result.name=String(result.name||'').trim();
@@ -195,19 +230,19 @@ function normalizeProfileFields(fields){
 }
 function editProfile(){
   showDialog(dialogHead('Edit profile')+'<form id="profile-form"><div class="form-grid">'+field('Name','name',profile.name,true)+field('Headline','headline',profile.headline,true)+field('Institution','institution',profile.institution,true)+field('Department','department',profile.department)+field('Degree','degree',profile.degree)+field('Start year','start',profile.start)+field('Expected graduation','end',profile.end)+field('Location','location',profile.location,true)+'<label class="field full">Introduction<textarea name="bio" maxlength="4000">'+esc(profile.bio)+'</textarea></label>'+field('Interests (comma separated)','interests',profile.interests.join(', '),true)+'</div><div class="form-actions"><button type="button" class="outline-button" data-close>Cancel</button><button class="primary-button">Save profile</button></div></form><div class="sidebar-rule" style="margin-top:20px"></div><h3>Workspace data</h3><p class="muted small">Changes stay in this browser. Export a backup to move your workspace.</p><div class="form-actions"><button class="outline-button" id="export-data">Export JSON</button><label class="outline-button" style="cursor:pointer">Import JSON<input id="import-data" type="file" accept=".json,application/json" hidden></label></div><div class="form-actions"><button class="outline-button" id="edit-records">Edit records</button></div>');
+  captureOpenDraft=()=>Object.assign(clone(profile),normalizeProfileFields(Object.fromEntries(new FormData($('profile-form')))));
   $('profile-form').onsubmit=e=>{
     e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
     if(!commitProfile(draft=>{Object.assign(draft,normalizeProfileFields(f))}))return;
     $('dialog').close();renderPage();toast('Profile saved in this browser.');
   };
   $('export-data').onclick=()=>{
-    try{downloadFile('studenthub-profile.json',JSON.stringify(profile,null,2),'application/json')}
+    try{downloadFile('studenthub-profile.json',JSON.stringify(createBackup(profile),null,2),'application/json')}
     catch(error){reportSaveError('The backup could not be downloaded. Your saved profile is unchanged.')}
   };
   $('import-data').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
-    if(f.size>2000000){reportSaveError('This backup is too large. Choose a JSON file under 2 MB.');e.target.value='';return}
-    try{const incoming=validateProfile(JSON.parse(await f.text()));confirmImport(incoming)}
+    try{checkBackupFile(f);const incoming=parseBackup(JSON.parse(await f.text()));confirmImport(incoming)}
     catch(error){reportSaveError(error instanceof ProfileValidationError?error.message:'This file could not be read as a StudentHub JSON backup. Choose another file.')}
     finally{e.target.value=''}
   };
@@ -229,6 +264,7 @@ function confirmImport(incoming){
     incoming.projects.length+' projects · '+incoming.skills.length+' skills</p></div>'+
     '<div class="form-actions"><button class="outline-button" id="cancel-import">Cancel</button>'+
     '<button class="primary-button" id="confirm-import">Replace workspace</button></div>');
+  captureOpenDraft=()=>clone(incoming);
   $('cancel-import').onclick=editProfile;
   $('confirm-import').onclick=()=>{
     if(!commitProfile(()=>incoming))return;
@@ -264,6 +300,13 @@ function quickRecordEditor(type,index=0,adding=false){
     '<div id="remove-confirmation" hidden class="panel" style="margin-top:14px"><p>Remove this '+single+' from the workspace?</p>'+
     '<div class="form-actions"><button class="outline-button" id="keep-record">Keep record</button><button class="outline-button" id="confirm-remove">Confirm removal</button></div></div>');
   const form=$('quick-record-form');
+  captureOpenDraft=()=>{
+    const draft=clone(profile),values=Object.fromEntries(new FormData(form));
+    if(type==='projects')values.featured=!!values.featured;
+    if(adding)draft[type].push(values);
+    else draft[type][index]={...draft[type][index],...values};
+    return draft;
+  };
   form.onsubmit=e=>{
     e.preventDefault();const values=Object.fromEntries(new FormData(form));
     if(!String(values.name||'').trim()){toast('Enter a name first.');form.elements.name.focus();return}
@@ -307,6 +350,10 @@ function renderRecordEditor(){
     if(!String(f.name||'').trim())return records.length===0;
     if(recordType==='projects')f.featured=!!f.featured;
     records[recordIndex]={...records[recordIndex],...f};return true;
+  };
+  captureOpenDraft=()=>{
+    if(!apply())throw new ProfileValidationError('Enter a record name first.');
+    return clone(draftRecords);
   };
   $('record-type').onchange=e=>{if(!apply()){e.target.value=recordType;toast('Enter a record name first.');return}recordType=e.target.value;recordIndex=0;renderRecordEditor()};
   $('record-select').onchange=e=>{if(!apply()){e.target.value=recordIndex;return}recordIndex=Number(e.target.value);renderRecordEditor()};
@@ -353,6 +400,11 @@ document.addEventListener('click',e=>{
   if($('menu-toggle').getAttribute('aria-expanded')==='true' &&
      !e.target.closest('#sidebar') && !e.target.closest('#menu-toggle')) closeNavigation();
 });
+window.addEventListener('storage',handleStorageChange);
+$('download-conflict').onclick=downloadConflictDraft;
+$('load-latest').onclick=loadLatest;
+$('discard-conflict').onclick=discardConflictDraft;
+syncConflictNotice();
 window.addEventListener('resize',()=>{if(window.innerWidth>800)closeNavigation()});
 $('skip-link').onclick=e=>{e.preventDefault();$('main').focus();$('main').scrollIntoView()};
 window.addEventListener('hashchange',()=>{route();$('main').focus({preventScroll:true})});
@@ -367,6 +419,7 @@ if(recoveryBackup!==null){
     $('allow-replacement').hidden=true;
   };
 }
+
 
 
 
