@@ -24,7 +24,7 @@ function harness(initialRaw){
   }
   const context=vm.createContext({
     document:{getElementById:element,addEventListener(){},createElement(){return element('created')}},
-    window:{addEventListener(){},scrollTo(){}},location:{hash:'#home'},
+    window:{addEventListener(){},scrollTo(){},confirm(){return true}},location:{hash:'#home'},
     localStorage:{
       getItem:k=>store.get(k)??null,
       setItem(k,v){
@@ -36,7 +36,7 @@ function harness(initialRaw){
     FormData:FormDataMock,URL,setTimeout,clearTimeout,notifications,downloads,renders:0
   });
   const run=code=>vm.runInContext(code,context);
-  for(const f of ['data.js','views.js','app.js'])run(fs.readFileSync(path.join(__dirname,f),'utf8'));
+  for(const f of ['data.js','profile-data.js','views.js','app.js'])run(fs.readFileSync(path.join(__dirname,f),'utf8'));
   run('toast=message=>notifications.push(message);renderPage=()=>{renders++};downloadFile=(name,contents,type)=>downloads.push({name,contents,type})');
   if(initialRaw===undefined)run('commitProfile(()=>profile)');
   notifications.length=0;context.renders=0;
@@ -105,28 +105,30 @@ async function main(){
   });
   await test('serialization failure leaves committed state intact',()=>{
     const h=harness();h.run('editProfile()');const old=h.before();
-    h.run('commitProfile(d=>{d.extra=d})');
+    h.run("JSON.stringify=(original=>function(value,...args){if(value && value.name==='Serialization fixture')throw Error('Serialization failed');return original(value,...args)})(JSON.stringify);commitProfile(d=>{d.name='Serialization fixture'})");
     h.unchanged(old);assert.match(h.element('save-error').textContent,/prepared/);
   });
   await test('malformed import leaves existing profile intact',async()=>{
     const h=harness();h.run('editProfile()');const old=h.before();
     await h.element('import-data').onchange({target:{files:[{
-      size:40,text:async()=>JSON.stringify({name:'Bad',skills:[{name:7}],projects:[]})
+      name:'backup.json',size:40,text:async()=>JSON.stringify({name:'Bad',skills:[{name:7}],projects:[]})
     }],value:'backup.json'}});
     h.unchanged(old);assert.match(h.element('save-error').textContent,/skills/);
   });
   await test('malformed JSON leaves existing profile intact',async()=>{
     const h=harness();h.run('editProfile()');const old=h.before();
-    await h.element('import-data').onchange({target:{files:[{size:2,text:async()=>'{'}],value:'bad.json'}});
+    await h.element('import-data').onchange({target:{files:[{name:'bad.json',size:2,text:async()=>'{'}],value:'bad.json'}});
     h.unchanged(old);assert.match(h.element('save-error').textContent,/JSON/);
   });
   await test('valid exported backup imports and persists',async()=>{
     const h=harness();h.run('editProfile()');
+    const before=h.before();
     h.element('export-data').onclick();
+    assert.equal(h.snapshot(),before.active);assert.equal(h.persisted(),before.stored);
     assert.equal(h.downloads[0].name,'studenthub-profile.json');
     const backup=h.downloads[0].contents;
     h.run("commitProfile(d=>{d.name='Different Student'})");
-    await h.element('import-data').onchange({target:{files:[{size:backup.length,text:async()=>backup}],value:'backup.json'}});
+    await h.element('import-data').onchange({target:{files:[{name:'backup.json',size:backup.length,text:async()=>backup}],value:'backup.json'}});
     assert.equal(JSON.parse(h.snapshot()).name,'Different Student','preview does not commit');
     h.element('confirm-import').onclick();
     assert.equal(JSON.parse(h.snapshot()).name,'Nadir Ullah');
@@ -148,11 +150,11 @@ async function main(){
   await test('successful individual edits and additions persist the same snapshot',()=>{
     for(const type of ['skills','projects','certifications','achievements','experiments','links']){
       const h=harness();h.run("quickRecordEditor('"+type+"',0,true)");
-      submit(h,'quick-record-form',{name:'New record',category:'Example',level:'Learning'});
+      submit(h,'quick-record-form',{name:'New record',...(type==='links'?{url:'https://example.com'}:{})});
       assert.equal(JSON.parse(h.snapshot())[type].at(-1).name,'New record');
       assert.equal(h.snapshot(),h.persisted());
       h.run("quickRecordEditor('"+type+"',0)");
-      submit(h,'quick-record-form',{name:'Edited record',category:'Example',level:'Practicing'});
+      submit(h,'quick-record-form',{name:'Edited record',...(type==='links'?{url:'https://example.com'}:{})});
       assert.equal(JSON.parse(h.snapshot())[type][0].name,'Edited record');
       assert.equal(h.snapshot(),h.persisted());
     }
@@ -170,5 +172,68 @@ async function main(){
     assert.equal(JSON.parse(h.persisted()).name,'New Student');
     assert.equal(h.element('recovery-notice').hidden,true);
   });
+  await test('external updates reject stale writes and preserve a downloadable draft',()=>{
+    const h=harness();h.run('editProfile()');const active=h.snapshot();
+    const remote=JSON.parse(h.persisted());remote.name='Other tab';
+    const raw=JSON.stringify(remote);h.store.set('studenthub.profile.v1',raw);
+    h.context.remoteRaw=raw;
+    h.run("handleStorageChange({key:storageKey,newValue:remoteRaw})");
+    assert.equal(h.element('conflict-notice').hidden,false);
+    submit(h,'profile-form',{name:'My draft',interests:''});
+    assert.equal(h.snapshot(),active);assert.equal(h.persisted(),raw);
+    assert.equal(h.element('dialog').open,true);
+    assert.equal(h.run('conflictDraft.name'),'My draft');
+    h.run('downloadConflictDraft()');
+    assert.equal(JSON.parse(h.downloads.at(-1).contents).profile.name,'My draft');
+    h.run('loadLatest()');
+    assert.equal(JSON.parse(h.snapshot()).name,'Other tab');
+    assert.equal(h.run('conflictDraft.name'),'My draft');
+    h.run("commitProfile(d=>{d.name='After reload'})");
+    assert.equal(JSON.parse(h.persisted()).name,'After reload');
+  });
+  await test('loading latest captures an open valid draft',()=>{
+    const h=harness();h.run('editProfile()');
+    h.element('profile-form').values={name:'Unsubmitted draft',interests:''};
+    const remote=JSON.parse(h.persisted());remote.name='Other tab';
+    h.store.set('studenthub.profile.v1',JSON.stringify(remote));
+    h.run('loadLatest()');
+    assert.equal(h.run('conflictDraft.name'),'Unsubmitted draft');
+    assert.equal(JSON.parse(h.snapshot()).name,'Other tab');
+  });
+  await test('stale writes are rejected without a storage event',()=>{
+    const h=harness();const raw=h.persisted()+' ';
+    h.store.set('studenthub.profile.v1',raw);
+    assert.equal(h.run("commitProfile(d=>{d.name='Stale'})"),false);
+    assert.equal(h.persisted(),raw);
+  });
+  await test('invalid latest data leaves the open workspace unchanged',()=>{
+    const h=harness();h.run('editProfile()');const active=h.snapshot();
+    h.store.set('studenthub.profile.v1','{broken');
+    h.run('loadLatest()');
+    assert.equal(h.snapshot(),active);assert.equal(h.persisted(),'{broken');
+    assert.equal(h.element('dialog').open,true);
+  });
+  for(const [name,file,error] of [
+    ['unsupported version',{name:'backup.json',text:async()=>JSON.stringify({format:'studenthub-profile',version:9,exportedAt:'2025-01-01',profile:{}})},/version/],
+    ['oversized file',{name:'backup.json',size:2000001,text:async()=>''},/2 MB/],
+    ['wrong file type',{name:'backup.txt',text:async()=>''},/json/],
+    ['invalid profile',{name:'backup.json',text:async()=>JSON.stringify({name:'Bad',skills:[],projects:[null]})},/projects/]
+  ]){
+    await test(name+' is rejected before replacement',async()=>{
+      const h=harness();h.run('editProfile()');const old=h.before();
+      await h.element('import-data').onchange({target:{files:[file],value:file.name}});
+      h.unchanged(old);assert.match(h.element('save-error').textContent,error);
+    });
+  }
+  await test('legacy backup imports through confirmation',async()=>{
+    const h=harness();h.run('editProfile()');
+    const legacy=JSON.parse(h.snapshot());legacy.name='Legacy student';
+    const contents=JSON.stringify(legacy);
+    await h.element('import-data').onchange({target:{files:[{name:'legacy.json',size:contents.length,text:async()=>contents}],value:'legacy.json'}});
+    assert.notEqual(JSON.parse(h.snapshot()).name,'Legacy student');
+    h.element('confirm-import').onclick();
+    assert.equal(JSON.parse(h.persisted()).name,'Legacy student');
+  });
 }
 main().catch(error=>{console.error(error);process.exitCode=1});
+
