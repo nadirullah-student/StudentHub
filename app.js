@@ -23,21 +23,88 @@ const groups = [
 const allPages=groups.flatMap(g=>g[1]);
 const storageKey='studenthub.profile.v1';
 const clone=x=>JSON.parse(JSON.stringify(x));
+const profileFields=['name','headline','institution','department','degree','start','end','location','bio'];
+const recordFields={
+  projects:['name','category','status','description','problem','objectives','technologies','functionality','repository','lessons'],
+  skills:['name','category','level'],
+  certifications:['name','description','issuer','date','url'],
+  achievements:['name','description','date'],
+  experiments:['name','description','status'],
+  links:['name','url']
+};
+class ProfileValidationError extends Error {}
+let loadIssue='',recoveryBackup=null,storedRaw=null,recoveryAcknowledged=false;
 let profile=clone(INITIAL_PROFILE);
-try {const saved=JSON.parse(localStorage.getItem(storageKey));if(saved) profile=validateProfile(saved)} catch(e){}
+try {
+  storedRaw=localStorage.getItem(storageKey);
+  if(storedRaw!==null)profile=validateProfile(JSON.parse(storedRaw));
+} catch(e){
+  recoveryBackup=storedRaw;
+  loadIssue='The saved workspace could not be loaded. The default profile is shown. Check your browser storage or restore a backup.';
+}
 let page='home', filter='All';
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function validateProfile(p){
-  if(!p || typeof p!=='object' || typeof p.name!=='string' || !p.name.trim()) throw Error('A profile name is required.');
-  const result=clone(INITIAL_PROFILE);
-  ['name','headline','institution','department','degree','start','end','location','bio'].forEach(k=>{if(typeof p[k]==='string')result[k]=p[k].slice(0,4000)});
-  ['interests','skills','projects','certifications','achievements','experiments','links'].forEach(k=>{
-    if(Array.isArray(p[k])) result[k]=p[k].slice(0,200).filter(x=>k==='interests'?typeof x==='string':x&&typeof x==='object');
-  });
+  const fail=message=>{throw new ProfileValidationError(message)};
+  if(!p || typeof p!=='object' || Array.isArray(p) || typeof p.name!=='string' || !p.name.trim())fail('A profile name is required.');
+  if(!Array.isArray(p.skills) || !Array.isArray(p.projects))fail('This backup must contain skills and projects lists.');
+  const result={...p};
+  for(const key of profileFields){
+    if(p[key]!==undefined && (typeof p[key]!=='string' || p[key].length>4000))fail('Check the '+key+' field. It must be text of at most 4,000 characters.');
+    result[key]=p[key]??'';
+  }
+  const interests=p.interests===undefined?[]:p.interests;
+  if(!Array.isArray(interests) || interests.length>200 || interests.some(x=>typeof x!=='string' || x.length>4000))fail('Interests must be a list of text entries.');
+  result.interests=interests.slice();
+  for(const [type,fields] of Object.entries(recordFields)){
+    const records=p[type]===undefined?[]:p[type];
+    if(!Array.isArray(records) || records.length>200)fail('Check '+type+'. It must be a list of up to 200 records.');
+    result[type]=records.map((record,index)=>{
+      if(!record || typeof record!=='object' || Array.isArray(record) || typeof record.name!=='string' || !record.name.trim())
+        fail('Each '+type+' record needs a name (record '+(index+1)+').');
+      for(const key of fields){
+        if(record[key]!==undefined && (typeof record[key]!=='string' || record[key].length>4000))
+          fail('Check '+type+' record '+(index+1)+': '+key+' must be text.');
+      }
+      if(type==='projects' && record.featured!==undefined && typeof record.featured!=='boolean')
+        fail('Check the featured setting for project '+(index+1)+'.');
+      return {...record};
+    });
+  }
   return result;
 }
-function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile));return true}catch(e){toast('Browser storage is unavailable. Export a backup to keep your changes.');return false}}
+function reportSaveError(message){
+  const inline=$('save-error');
+  if($('dialog').open && inline){inline.textContent=message;inline.hidden=false}
+  else toast(message);
+}
+// The active profile is assigned only after the exact serialized snapshot is stored.
+function commitProfile(change){
+  if(recoveryBackup!==null && !recoveryAcknowledged){
+    reportSaveError('Close this dialog and review the original saved data notice before replacing it.');
+    return false;
+  }
+  let snapshot,serialized;
+  try{
+    const draft=clone(profile);
+    const candidate=change(draft)??draft;
+    const validated=validateProfile(candidate);
+    serialized=JSON.stringify(validated);
+    snapshot=JSON.parse(serialized);
+  }catch(error){
+    reportSaveError(error instanceof ProfileValidationError?error.message:'The profile could not be prepared for saving. Your changes are still in the editor.');
+    return false;
+  }
+  try{localStorage.setItem(storageKey,serialized)}
+  catch(error){
+    reportSaveError('The browser could not save your changes. Check available browser storage and try again. Your draft is still open.');
+    return false;
+  }
+  profile=snapshot;
+  if(recoveryBackup!==null){recoveryBackup=null;$('recovery-notice').hidden=true}
+  return true;
+}
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500)}
 function initials(){return profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}
@@ -118,7 +185,7 @@ function renderPage(){
 }
 function route(){let next=location.hash.slice(1);page=allPages.some(p=>p[0]===next)?next:'home';filter='All';$('sidebar').classList.remove('open');$('menu-toggle').setAttribute('aria-expanded','false');renderPage();window.scrollTo(0,0)}
 function showDialog(content){$('dialog-content').innerHTML=content;if(!$('dialog').open)$('dialog').showModal()}
-function dialogHead(title){return '<div class="dialog-head"><h2>'+title+'</h2><button class="icon-button" data-close aria-label="Close">✕</button></div>'}
+function dialogHead(title){return '<div class="dialog-head"><h2>'+title+'</h2><button class="icon-button" data-close aria-label="Close">✕</button></div><p id="save-error" class="form-error" role="alert" hidden></p>'}
 function field(label,key,value,full=false){return '<label class="field '+(full?'full':'')+'">'+label+'<input name="'+key+'" value="'+esc(value)+'" maxlength="500"></label>'}
 function normalizeProfileFields(fields){
   const result={...fields};
@@ -128,14 +195,32 @@ function normalizeProfileFields(fields){
 }
 function editProfile(){
   showDialog(dialogHead('Edit profile')+'<form id="profile-form"><div class="form-grid">'+field('Name','name',profile.name,true)+field('Headline','headline',profile.headline,true)+field('Institution','institution',profile.institution,true)+field('Department','department',profile.department)+field('Degree','degree',profile.degree)+field('Start year','start',profile.start)+field('Expected graduation','end',profile.end)+field('Location','location',profile.location,true)+'<label class="field full">Introduction<textarea name="bio" maxlength="4000">'+esc(profile.bio)+'</textarea></label>'+field('Interests (comma separated)','interests',profile.interests.join(', '),true)+'</div><div class="form-actions"><button type="button" class="outline-button" data-close>Cancel</button><button class="primary-button">Save profile</button></div></form><div class="sidebar-rule" style="margin-top:20px"></div><h3>Workspace data</h3><p class="muted small">Changes stay in this browser. Export a backup to move your workspace.</p><div class="form-actions"><button class="outline-button" id="export-data">Export JSON</button><label class="outline-button" style="cursor:pointer">Import JSON<input id="import-data" type="file" accept=".json,application/json" hidden></label></div><div class="form-actions"><button class="outline-button" id="edit-records">Edit records</button></div>');
-  $('profile-form').onsubmit=e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(!f.name.trim()){toast('Name is required.');return}Object.assign(profile,normalizeProfileFields(f));let ok=save();$('dialog').close();renderPage();if(ok)toast('Profile saved in this browser.')};
-  $('export-data').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='studenthub-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-  $('import-data').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error();let p=validateProfile(JSON.parse(await f.text()));confirmImport(p)}catch(err){toast('Could not import this profile file.')}};
+  $('profile-form').onsubmit=e=>{
+    e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+    if(!commitProfile(draft=>{Object.assign(draft,normalizeProfileFields(f))}))return;
+    $('dialog').close();renderPage();toast('Profile saved in this browser.');
+  };
+  $('export-data').onclick=()=>{
+    try{downloadFile('studenthub-profile.json',JSON.stringify(profile,null,2),'application/json')}
+    catch(error){reportSaveError('The backup could not be downloaded. Your saved profile is unchanged.')}
+  };
+  $('import-data').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    if(f.size>2000000){reportSaveError('This backup is too large. Choose a JSON file under 2 MB.');e.target.value='';return}
+    try{const incoming=validateProfile(JSON.parse(await f.text()));confirmImport(incoming)}
+    catch(error){reportSaveError(error instanceof ProfileValidationError?error.message:'This file could not be read as a StudentHub JSON backup. Choose another file.')}
+    finally{e.target.value=''}
+  };
   $('edit-records').onclick=()=>recordEditor();
   const publish=document.createElement('button');
   publish.className='outline-button';publish.textContent='Export published data.js';
   $('export-data').parentElement.appendChild(publish);
   publish.onclick=()=>downloadFile('data.js','const INITIAL_PROFILE = '+JSON.stringify(profile,null,2)+';\n','text/javascript');
+  if(recoveryBackup!==null){
+    const recover=document.createElement('button');recover.className='outline-button';recover.textContent='Download previous saved data';
+    publish.parentElement.appendChild(recover);
+    recover.onclick=()=>downloadFile('studenthub-recovery.json',recoveryBackup,'application/json');
+  }
 }
 function confirmImport(incoming){
   showDialog(dialogHead('Import profile backup')+
@@ -146,8 +231,8 @@ function confirmImport(incoming){
     '<button class="primary-button" id="confirm-import">Replace workspace</button></div>');
   $('cancel-import').onclick=editProfile;
   $('confirm-import').onclick=()=>{
-    profile=incoming;let ok=save();$('dialog').close();renderPage();
-    if(ok)toast('Workspace imported.');
+    if(!commitProfile(()=>incoming))return;
+    $('dialog').close();renderPage();toast('Workspace imported.');
   };
   $('cancel-import').focus();
 }
@@ -156,14 +241,6 @@ function downloadFile(name,contents,type){
   const a=document.createElement('a');a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-const recordFields={
-  projects:['name','category','status','description','problem','objectives','technologies','functionality','repository','lessons'],
-  skills:['name','category','level'],
-  certifications:['name','description','issuer','date','url'],
-  achievements:['name','description','date'],
-  experiments:['name','description','status'],
-  links:['name','url']
-};
 let draftRecords,recordType,recordIndex;
 function quickRecordEditor(type,index=0,adding=false){
   if(!Object.hasOwn(recordFields,type))return;
@@ -192,14 +269,18 @@ function quickRecordEditor(type,index=0,adding=false){
     if(!String(values.name||'').trim()){toast('Enter a name first.');form.elements.name.focus();return}
     values.name=values.name.trim();
     if(type==='projects')values.featured=!!values.featured;
-    if(adding)profile[type].push(values);else profile[type][index]={...current,...values};
-    const ok=save();$('dialog').close();renderPage();if(ok)toast(single[0].toUpperCase()+single.slice(1)+' saved in this browser.');
+    if(!commitProfile(draft=>{
+      if(adding)draft[type].push(values);
+      else draft[type][index]={...draft[type][index],...values};
+    }))return;
+    $('dialog').close();renderPage();toast(single[0].toUpperCase()+single.slice(1)+' saved in this browser.');
   };
   if(!adding){
     $('quick-remove').onclick=()=>{$('remove-confirmation').hidden=false;$('keep-record').focus()};
     $('keep-record').onclick=()=>{$('remove-confirmation').hidden=true;$('quick-remove').focus()};
     $('confirm-remove').onclick=()=>{
-      profile[type].splice(index,1);const ok=save();$('dialog').close();renderPage();if(ok)toast('Record removed.');
+      if(!commitProfile(draft=>{draft[type].splice(index,1)}))return;
+      $('dialog').close();renderPage();toast('Record removed.');
     };
   }
   form.elements.name.focus();
@@ -225,14 +306,18 @@ function renderRecordEditor(){
     let f=Object.fromEntries(new FormData($('record-form')));
     if(!String(f.name||'').trim())return records.length===0;
     if(recordType==='projects')f.featured=!!f.featured;
-    records[recordIndex]=f;return true;
+    records[recordIndex]={...records[recordIndex],...f};return true;
   };
   $('record-type').onchange=e=>{if(!apply()){e.target.value=recordType;toast('Enter a record name first.');return}recordType=e.target.value;recordIndex=0;renderRecordEditor()};
   $('record-select').onchange=e=>{if(!apply()){e.target.value=recordIndex;return}recordIndex=Number(e.target.value);renderRecordEditor()};
   $('add-record').onclick=()=>{if(!apply())return;records.push({name:'New record'});recordIndex=records.length-1;renderRecordEditor()};
   $('delete-record').onclick=()=>{if(records.length){records.splice(recordIndex,1);recordIndex=Math.max(0,recordIndex-1);renderRecordEditor()}};
   $('record-form').onsubmit=e=>{e.preventDefault();if(apply()){renderRecordEditor();toast('Record applied to draft.')}else toast('Enter a record name first.')};
-  $('save-records').onclick=()=>{if(!apply()){toast('Enter a record name first.');return}profile=draftRecords;let ok=save();$('dialog').close();renderPage();if(ok)toast('Records saved in this browser.')};
+  $('save-records').onclick=()=>{
+    if(!apply()){reportSaveError('Enter a record name first.');return}
+    if(!commitProfile(()=>draftRecords))return;
+    $('dialog').close();renderPage();toast('Records saved in this browser.');
+  };
 }
 function projectDetail(i){
   const p=profile.projects[i];if(!p)return;
@@ -272,5 +357,16 @@ window.addEventListener('resize',()=>{if(window.innerWidth>800)closeNavigation()
 $('skip-link').onclick=e=>{e.preventDefault();$('main').focus();$('main').scrollIntoView()};
 window.addEventListener('hashchange',()=>{route();$('main').focus({preventScroll:true})});
 route();
+if(loadIssue)toast(loadIssue);
+if(recoveryBackup!==null){
+  $('recovery-notice').hidden=false;
+  $('download-recovery').onclick=()=>downloadFile('studenthub-recovery.json',recoveryBackup,'application/json');
+  $('allow-replacement').onclick=()=>{
+    recoveryAcknowledged=true;
+    $('recovery-notice').querySelector('p').textContent='Replacement is allowed on the next successful save. You can still download the original data.';
+    $('allow-replacement').hidden=true;
+  };
+}
+
 
 

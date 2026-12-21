@@ -31,6 +31,9 @@ The repository can be hosted with GitHub Pages from the main branch root. Includ
 Run with Node.js:
 
     node tests.cjs
+    node transaction-tests.cjs
+
+Profile updates are committed only after browser storage succeeds. Failed saves keep the editor open with an error. See [the persistence report](TRANSACTION-REPORT.md) for recovery and limitations.
 
 The checks use a simulated document and exercise rendering, routes, filtering, local persistence, resume sections and profile form normalization. They do not replace browser or print testing.
 
@@ -48,4 +51,5 @@ See [ENGINEERING.md](ENGINEERING.md) for the audit and technical decisions.
 ## Phase 2 system design
 
 See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
+
 

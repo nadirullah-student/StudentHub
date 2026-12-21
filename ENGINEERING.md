@@ -1,5 +1,9 @@
 # StudentHub engineering report
 
+## Transactional persistence
+
+Profile edits, record edits and removal, bulk updates and imports now share a commit path. See [the persistence report](TRANSACTION-REPORT.md) for the failure model, tests and remaining limitations.
+
 ## Phase 1 scope
 
 The application remains a static, single-profile workspace. It uses hash navigation, a published default in `data.js`, and browser-local storage for edits. No backend or database was introduced.
@@ -60,4 +64,5 @@ Section actions open the corresponding record editor. Skills and projects also e
 ## Phase 2 system design
 
 See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
+
 

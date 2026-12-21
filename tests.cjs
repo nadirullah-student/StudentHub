@@ -30,7 +30,7 @@ for (const route of ['about','skills','projects','journey','education','certific
   vm.runInContext('route()',context);
   assert.ok(element('main').innerHTML.length>30,route+' should render');
 }
-vm.runInContext("profile.name='Test Student'; save()",context);
+vm.runInContext("commitProfile(draft=>{draft.name='Test Student'})",context);
 assert.equal(JSON.parse(store.get('studenthub.profile.v1')).name,'Test Student');
 vm.runInContext("location.hash='#projects'; route(); filter='In development'; renderPage()",context);
 assert.match(element('main').innerHTML,/SentinelMesh/);
@@ -74,5 +74,6 @@ for(const [route,label] of [['projects','project'],['certifications','certificat
   assert.ok(element('main').innerHTML.includes('Add '+label),route+' needs an add action');
 }
 console.log('Section editing controls render on their respective views.');
+
 
 
