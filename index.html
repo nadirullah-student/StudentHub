@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06080c">
+  <meta name="description" content="StudentHub — a structured professional identity and project showcase for students.">
+  <title>StudentHub | Student identity workspace</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="StudentHub home"><span class="brand-mark"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M7 14 20 6l13 8-13 8L7 14Z M7 20l13 8 13-8 M7 26l13 8 13-8" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span>Student<span class="brand-light">Hub</span></span></a>
+      <div id="navigation"></div>
+      <div class="sidebar-bottom"><div class="sidebar-rule"></div><div class="mini-profile"><span class="avatar" id="mini-avatar">NU</span><span><strong id="mini-name">Nadir Ullah</strong><small>Student profile</small></span></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false"></button><a class="compact-brand" href="#home">Student<span>Hub</span></a><div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="workspace-label"><i></i> Student workspace</span><button class="outline-button" id="edit-profile">Edit profile</button></div></header>
+      <main id="main" tabindex="-1"></main>
+      <footer class="footer"><span>StudentHub</span><span>Student identity workspace · v1.0</span></footer>
+    </div>
+  </div>
+  <dialog id="dialog"><div id="dialog-content"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
