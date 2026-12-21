@@ -42,3 +42,8 @@ Engineering Lab links to Experiments. AI Interests records interests and does no
 No application-security assessment or security testing was performed in this phase. Browser-local data is not a substitute for a shared account service.
 
 See [ENGINEERING.md](ENGINEERING.md) for the audit and technical decisions.
+
+
+## Phase 2 system design
+
+See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
