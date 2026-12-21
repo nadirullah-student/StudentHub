@@ -1,5 +1,9 @@
 # StudentHub engineering report
 
+## Version 1.1 reliability
+
+`profile-data.js` defines the supported profile and record fields, length and collection limits, date and URL validation, and the versioned backup contract. See [the persistence report](TRANSACTION-REPORT.md) for details and limitations.
+
 ## Transactional persistence
 
 Profile edits, record edits and removal, bulk updates and imports now share a commit path. See [the persistence report](TRANSACTION-REPORT.md) for the failure model, tests and remaining limitations.
@@ -24,6 +28,7 @@ The application remains a static, single-profile workspace. It uses hash navigat
     index.html
       ├─ styles.css       responsive and print presentation
       ├─ data.js          published profile
+      ├─ profile-data.js  validation and backup format
       ├─ views.js         resume and record presentation
       └─ app.js           navigation, editing and persistence
            └─ localStorage
@@ -34,7 +39,7 @@ The static architecture keeps deployment simple. Each browser maintains its own 
 
 Implemented: profile and record editing, navigation, project filters, optional record metadata, resume printing, JSON backup and restore, and manual publication of the default profile.
 
-Partial: Engineering Lab points to Experiments. Journey uses the education timeline. Browser-local storage provides no cross-device synchronization. Import validation and backup round-trip coverage need further work.
+Partial: Engineering Lab points to Experiments. Journey uses the education timeline. Browser-local storage provides no cross-device synchronization. Imports validate complete profiles and the Node tests cover backup round trips. Cross-tab conflict detection is best effort.
 
 Planned: shared profiles, account workflows, recruiter discovery and AI-assisted recommendations. These require a separate product and architecture decision.
 
@@ -48,7 +53,7 @@ No application-security review or security testing was performed. This report pr
 
 ## Next steps
 
-Complete functional import and export tests and expand browser coverage for keyboard navigation and responsive layouts. Review the data model and publication requirements before considering a shared backend.
+Expand browser coverage for keyboard navigation, responsive layouts and print behavior. Review the data model and publication requirements before considering a shared backend.
 
 ## Follow-up
 
@@ -64,5 +69,6 @@ Section actions open the corresponding record editor. Skills and projects also e
 ## Phase 2 system design
 
 See the [Phase 2 design package](docs/phase-2/README.md) for proposed requirements, architecture, data model, user flows, interface design, API contract and verification plan. The shared service remains planned.
+
 
 
